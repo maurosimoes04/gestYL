@@ -110,6 +110,7 @@ export function RecibosBolsaSection({ entidadeId, processos, readonly }: Props) 
         <ReciboBolsaFormModal
           entidadeId={entidadeId}
           processos={processos}
+          recibosAnteriores={recibos}
           editing={editing}
           onClose={() => { setShowForm(false); setEditing(null); }}
           onSaved={() => { setShowForm(false); setEditing(null); reload(); }}
@@ -119,11 +120,12 @@ export function RecibosBolsaSection({ entidadeId, processos, readonly }: Props) 
   );
 }
 
-interface ProcessoLink { processoId: number; valor: number; }
+interface ProcessoLink { processoId: number; valor: number; cobreTSUPatronal: boolean; }
 
-function ReciboBolsaFormModal({ entidadeId, processos, editing, onClose, onSaved }: {
+function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editing, onClose, onSaved }: {
   entidadeId: number;
   processos: Processo[];
+  recibosAnteriores: ReciboBolsa[];
   editing: ReciboBolsa | null;
   onClose: () => void;
   onSaved: () => void;
@@ -145,7 +147,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, editing, onClose, onSaved
 
   // Multi-processo
   const [linkedProcessos, setLinkedProcessos] = useState<ProcessoLink[]>(
-    editing?.reciboProcessos?.map(rp => ({ processoId: rp.eventoId, valor: Number(rp.valor) })) || []
+    editing?.reciboProcessos?.map(rp => ({ processoId: rp.eventoId, valor: Number(rp.valor), cobreTSUPatronal: !!rp.cobreTSUPatronal })) || []
   );
   const [addProcessoId, setAddProcessoId] = useState('');
 
@@ -185,7 +187,8 @@ function ReciboBolsaFormModal({ entidadeId, processos, editing, onClose, onSaved
   function addProcesso() {
     const pid = Number(addProcessoId);
     if (!pid || linkedProcessos.some(p => p.processoId === pid)) return;
-    setLinkedProcessos([...linkedProcessos, { processoId: pid, valor: custoEntidade }]);
+    const anterior = recibosAnteriores.flatMap(r => r.reciboProcessos || []).find(rp => rp.eventoId === pid);
+    setLinkedProcessos([...linkedProcessos, { processoId: pid, valor: custoEntidade, cobreTSUPatronal: !!anterior?.cobreTSUPatronal }]);
     setAddProcessoId('');
   }
 
@@ -195,6 +198,10 @@ function ReciboBolsaFormModal({ entidadeId, processos, editing, onClose, onSaved
 
   function updateProcessoValor(pid: number, val: number) {
     setLinkedProcessos(linkedProcessos.map(p => p.processoId === pid ? { ...p, valor: val } : p));
+  }
+
+  function toggleCobreTSU(pid: number, v: boolean) {
+    setLinkedProcessos(linkedProcessos.map(p => p.processoId === pid ? { ...p, cobreTSUPatronal: v } : p));
   }
 
   const availableProcessos = processos.filter(p => !linkedProcessos.some(lp => lp.processoId === p.id));
@@ -291,6 +298,10 @@ function ReciboBolsaFormModal({ entidadeId, processos, editing, onClose, onSaved
               return (
                 <div key={lp.processoId} className="flex items-center gap-2 bg-surface-alt rounded px-2 py-1.5">
                   <span className="text-sm text-ink flex-1 truncate">{proc?.nome || `#${lp.processoId}`}</span>
+                  <label className="flex items-center gap-1 text-xs text-ink-soft whitespace-nowrap cursor-pointer" title="Este apoio financia a TSU patronal">
+                    <input type="checkbox" checked={lp.cobreTSUPatronal} onChange={e => toggleCobreTSU(lp.processoId, e.target.checked)} />
+                    cobre TSU patronal
+                  </label>
                   <Input type="number" step="0.01" min="0" className="w-28 text-right text-sm"
                     value={lp.valor} onChange={e => updateProcessoValor(lp.processoId, Number(e.target.value))} />
                   <span className="text-xs text-ink-soft">€</span>

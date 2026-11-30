@@ -474,6 +474,7 @@ model ReciboBolsaEvento {
   reciboBolsaId Int
   eventoId      Int
   valor         Decimal @db.Decimal(10, 2)
+  cobreTSUPatronal Boolean @default(false)   // só estes apoios financiam a despesa de TSU patronal
 
   reciboBolsa ReciboBolsa @relation(fields: [reciboBolsaId], references: [id], onDelete: Cascade)
   evento      Evento      @relation(fields: [eventoId], references: [id], onDelete: Cascade)

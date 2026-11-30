@@ -76,6 +76,31 @@ router.get('/defaults/:entidadeId', async (req: Request, res: Response) => {
   });
 });
 
+interface ProcessoLink { processoId: number; valor: number; cobreTSUPatronal?: boolean }
+
+// A TSU patronal só é imputada aos apoios que a cobrem; o restante de cada apoio
+// reparte-se pelas outras despesas em proporção do seu valor.
+function repartirProcessos(processos: ProcessoLink[], linhas: Array<{ key: string; valor: number }>) {
+  const out: Record<string, Array<{ eventoId: number; valor: number }>> = {};
+  for (const l of linhas) out[l.key] = [];
+  const tsuPat = linhas.find(l => l.key === 'tsuPat')?.valor ?? 0;
+  const outras = linhas.filter(l => l.key !== 'tsuPat' && l.valor > 0);
+  const totalOutras = outras.reduce((s, l) => s + l.valor, 0);
+
+  const cobrem = processos.filter(p => p.cobreTSUPatronal);
+  const somaCobrem = cobrem.reduce((s, p) => s + p.valor, 0);
+  for (const p of processos) {
+    const parteTSU = p.cobreTSUPatronal && somaCobrem > 0
+      ? +Math.min(p.valor, tsuPat * p.valor / somaCobrem).toFixed(2)
+      : 0;
+    if (parteTSU > 0) out.tsuPat.push({ eventoId: p.processoId, valor: parteTSU });
+    const resto = p.valor - parteTSU;
+    if (resto <= 0 || totalOutras <= 0) continue;
+    for (const l of outras) out[l.key].push({ eventoId: p.processoId, valor: +(resto * l.valor / totalOutras).toFixed(2) });
+  }
+  return out;
+}
+
 // Uma despesa por pagamento real: bolsa líquida e sub. refeição à estagiária; TSU trabalhador (631)
 // e TSU patronal (635) à Segurança Social, pagas juntas com o mesmo comprovativo.
 export async function syncDespesas(reciboId: number, calc: ReturnType<typeof calcRecibo>, b: any, entidadeNome: string) {
@@ -83,7 +108,7 @@ export async function syncDespesas(reciboId: number, calc: ReturnType<typeof cal
   const estadoRecibo = b.estado === 'Pago' ? 'Paga' : 'Pendente';
   const entidadeId = Number(b.entidadeId);
   const data = new Date(b.periodoFim);
-  const processos: Array<{ processoId: number; valor: number }> = b.processos || [];
+  const processos: ProcessoLink[] = b.processos || [];
   const ss = await prisma.entidade.findFirst({ where: { nome: 'Segurança Social' }, select: { id: true } });
   const ssId = ss?.id ?? null;
   const bolsaLiquida = +(calc.bolsaBruta - calc.valorTSUTrabalhador).toFixed(2);
@@ -105,6 +130,7 @@ export async function syncDespesas(reciboId: number, calc: ReturnType<typeof cal
     : 'bolsa';
   const porKey = new Map(existentes.map(f => [keyOf(f), f.id]));
 
+  const repartido = repartirProcessos(processos, linhas);
   const faturaIds: number[] = [];
   for (const l of linhas) {
     const existingId = porKey.get(l.key);
@@ -124,10 +150,9 @@ export async function syncDespesas(reciboId: number, calc: ReturnType<typeof cal
     faturaIds.push(f.id);
 
     await prisma.faturaEvento.deleteMany({ where: { faturaId: f.id } });
-    if (processos.length > 0 && calc.custoEntidade > 0) {
-      await prisma.faturaEvento.createMany({
-        data: processos.map(p => ({ faturaId: f.id, eventoId: p.processoId, valor: +(p.valor * l.valor / calc.custoEntidade).toFixed(2) })),
-      });
+    const eventos = repartido[l.key].filter(e => e.valor > 0);
+    if (eventos.length > 0) {
+      await prisma.faturaEvento.createMany({ data: eventos.map(e => ({ faturaId: f.id, eventoId: e.eventoId, valor: e.valor })) });
     }
   }
   for (const staleId of porKey.values()) await prisma.fatura.delete({ where: { id: staleId } });
@@ -150,7 +175,7 @@ router.post('/', async (req: Request, res: Response) => {
 
   const entidade = await prisma.entidade.findUnique({ where: { id: Number(b.entidadeId) }, select: { nome: true } });
 
-  const processos: Array<{ processoId: number; valor: number }> = b.processos || [];
+  const processos: ProcessoLink[] = b.processos || [];
 
   const recibo = await prisma.reciboBolsa.create({
     data: {
@@ -174,7 +199,7 @@ router.post('/', async (req: Request, res: Response) => {
       dataEmissao: b.dataEmissao ? new Date(b.dataEmissao) : null,
       dataPagamento: b.dataPagamento ? new Date(b.dataPagamento) : null,
       reciboProcessos: processos.length > 0 ? {
-        create: processos.map(p => ({ eventoId: p.processoId, valor: p.valor })),
+        create: processos.map(p => ({ eventoId: p.processoId, valor: p.valor, cobreTSUPatronal: !!p.cobreTSUPatronal })),
       } : undefined,
     },
     include: reciboIncludes,
@@ -215,16 +240,14 @@ router.put('/:id', async (req: Request, res: Response) => {
       periodoInicio: new Date(b.periodoInicio), periodoFim: new Date(b.periodoFim),
     });
 
-    // Sync despesas (recria as 3 faturas com contas SNC corretas)
     const entidade = await prisma.entidade.findUnique({ where: { id: Number(b.entidadeId) }, select: { nome: true } });
     await syncDespesas(id, calc, b, entidade?.nome || '');
 
-    // Sync processos
-    const processos: Array<{ processoId: number; valor: number }> = b.processos || [];
+    const processos: ProcessoLink[] = b.processos || [];
     await prisma.reciboBolsaEvento.deleteMany({ where: { reciboBolsaId: id } });
     if (processos.length > 0) {
       await prisma.reciboBolsaEvento.createMany({
-        data: processos.map(p => ({ reciboBolsaId: id, eventoId: p.processoId, valor: p.valor })),
+        data: processos.map(p => ({ reciboBolsaId: id, eventoId: p.processoId, valor: p.valor, cobreTSUPatronal: !!p.cobreTSUPatronal })),
       });
     }
   }

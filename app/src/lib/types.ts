@@ -148,5 +148,5 @@ export interface ReciboBolsa {
   dataPagamento?: string | null;
   entidade?: { id: number; nome: string } | null;
   faturas?: Array<{ id: number; titulo: string; contaSncId?: number | null; valor: number | string }>;
-  reciboProcessos?: Array<{ eventoId: number; valor: number; evento?: { id: number; nome: string } }>;
+  reciboProcessos?: Array<{ eventoId: number; valor: number; cobreTSUPatronal?: boolean; evento?: { id: number; nome: string } }>;
 }
