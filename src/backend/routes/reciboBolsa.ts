@@ -76,45 +76,61 @@ router.get('/defaults/:entidadeId', async (req: Request, res: Response) => {
   });
 });
 
-async function syncDespesas(reciboId: number, calc: ReturnType<typeof calcRecibo>, b: any, entidadeNome: string) {
+// Uma despesa por pagamento real: bolsa líquida e sub. refeição à estagiária; TSU trabalhador (631)
+// e TSU patronal (635) à Segurança Social, pagas juntas com o mesmo comprovativo.
+export async function syncDespesas(reciboId: number, calc: ReturnType<typeof calcRecibo>, b: any, entidadeNome: string) {
   const mesAno = new Date(b.periodoInicio).toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' });
-  const estado = b.estado === 'Pago' ? 'Paga' : 'Pendente';
+  const estadoRecibo = b.estado === 'Pago' ? 'Paga' : 'Pendente';
   const entidadeId = Number(b.entidadeId);
   const data = new Date(b.periodoFim);
   const processos: Array<{ processoId: number; valor: number }> = b.processos || [];
+  const ss = await prisma.entidade.findFirst({ where: { nome: 'Segurança Social' }, select: { id: true } });
+  const ssId = ss?.id ?? null;
+  const bolsaLiquida = +(calc.bolsaBruta - calc.valorTSUTrabalhador).toFixed(2);
 
-  // Remove faturas anteriores deste recibo
-  if (reciboId > 0) {
-    await prisma.fatura.deleteMany({ where: { reciboBolsaId: reciboId } });
-  }
-
-  const linhas: Array<{ titulo: string; valor: number; contaSncId: number; desc: string }> = [
-    { titulo: `Bolsa estágio (remuneração) — ${entidadeNome} — ${mesAno}`, valor: calc.bolsaBruta, contaSncId: SNC_BOLSA, desc: `631 Bolsa bruta — Recibo nº ${b.numeroRecibo}` },
+  const linhas = [
+    { key: 'bolsa', titulo: `Bolsa estágio (líquido) — ${entidadeNome} — ${mesAno}`, valor: bolsaLiquida, contaSncId: SNC_BOLSA, entidadeId, fornecedor: null as string | null, estado: estadoRecibo, desc: `631 Bolsa líquida paga à estagiária — Recibo nº ${b.numeroRecibo}` },
+    { key: 'subref', titulo: `Subsídio de refeição — ${entidadeNome} — ${mesAno}`, valor: calc.subsidioRefeicao, contaSncId: SNC_SUB_REF, entidadeId, fornecedor: null, estado: estadoRecibo, desc: `6382 Subsídio de refeição — Recibo nº ${b.numeroRecibo}` },
+    { key: 'tsuTrab', titulo: `TSU trabalhador — ${entidadeNome} — ${mesAno}`, valor: calc.valorTSUTrabalhador, contaSncId: SNC_BOLSA, entidadeId: ssId, fornecedor: 'Segurança Social', estado: 'Pendente', desc: `631 TSU retida à estagiária, entregue à Segurança Social — Recibo nº ${b.numeroRecibo}` },
+    { key: 'tsuPat', titulo: `TSU patronal — ${entidadeNome} — ${mesAno}`, valor: calc.valorTSUPatronal, contaSncId: SNC_ENCARGOS, entidadeId: ssId, fornecedor: 'Segurança Social', estado: 'Pendente', desc: `635 Encargos sobre remunerações — Recibo nº ${b.numeroRecibo}` },
   ];
-  if (calc.subsidioRefeicao > 0) {
-    linhas.push({ titulo: `Sub. refeição — ${entidadeNome} — ${mesAno}`, valor: calc.subsidioRefeicao, contaSncId: SNC_SUB_REF, desc: `6382 Subsídio de refeição — Recibo nº ${b.numeroRecibo}` });
-  }
-  if (calc.valorTSUPatronal > 0) {
-    linhas.push({ titulo: `TSU patronal — ${entidadeNome} — ${mesAno}`, valor: calc.valorTSUPatronal, contaSncId: SNC_ENCARGOS, desc: `635 Encargos sobre remunerações — Recibo nº ${b.numeroRecibo}` });
-  }
+
+  const existentes = reciboId > 0
+    ? await prisma.fatura.findMany({ where: { reciboBolsaId: reciboId }, select: { id: true, contaSncId: true, entidadeId: true, descricao: true } })
+    : [];
+  const keyOf = (f: { contaSncId: number | null; descricao: string | null }) =>
+    f.contaSncId === SNC_SUB_REF ? 'subref'
+    : f.contaSncId === SNC_ENCARGOS ? 'tsuPat'
+    : f.descricao?.includes('TSU retida') ? 'tsuTrab'
+    : 'bolsa';
+  const porKey = new Map(existentes.map(f => [keyOf(f), f.id]));
 
   const faturaIds: number[] = [];
   for (const l of linhas) {
-    const f = await prisma.fatura.create({
-      data: {
-        titulo: l.titulo, valor: l.valor, data, departamento: 'RH', tipo: 'Recibo Bolsa',
-        estado, descricao: l.desc, entidadeId, contaSncId: l.contaSncId,
-        reciboBolsaId: reciboId > 0 ? reciboId : undefined,
-      },
-    });
+    const existingId = porKey.get(l.key);
+    porKey.delete(l.key);
+    if (l.valor <= 0) {
+      if (existingId) await prisma.fatura.delete({ where: { id: existingId } });
+      continue;
+    }
+    const campos = {
+      titulo: l.titulo, valor: l.valor, data, departamento: 'Recursos Humanos', tipo: 'Recibo Bolsa',
+      descricao: l.desc, entidadeId: l.entidadeId, fornecedor: l.fornecedor, contaSncId: l.contaSncId,
+    };
+    // Em edições não mexe no estado nem no comprovativo — são geridos na própria despesa.
+    const f = existingId
+      ? await prisma.fatura.update({ where: { id: existingId }, data: campos })
+      : await prisma.fatura.create({ data: { ...campos, estado: l.estado, reciboBolsaId: reciboId } });
     faturaIds.push(f.id);
 
-    if (processos.length > 0) {
+    await prisma.faturaEvento.deleteMany({ where: { faturaId: f.id } });
+    if (processos.length > 0 && calc.custoEntidade > 0) {
       await prisma.faturaEvento.createMany({
-        data: processos.map(p => ({ faturaId: f.id, eventoId: p.processoId, valor: p.valor })),
+        data: processos.map(p => ({ faturaId: f.id, eventoId: p.processoId, valor: +(p.valor * l.valor / calc.custoEntidade).toFixed(2) })),
       });
     }
   }
+  for (const staleId of porKey.values()) await prisma.fatura.delete({ where: { id: staleId } });
 
   return faturaIds;
 }
