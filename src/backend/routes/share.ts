@@ -125,7 +125,7 @@ async function buildEventoPayload(share: any, token: string) {
   const [faturaEventos, receitaEventos] = await Promise.all([
     prisma.faturaEvento.findMany({
       where: { eventoId: share.eventoId },
-      include: { fatura: true },
+      include: { fatura: { include: { entidade: { select: { nome: true } } } } },
       orderBy: { fatura: { data: 'desc' } },
     }),
     prisma.receitaEvento.findMany({
@@ -145,7 +145,7 @@ async function buildEventoPayload(share: any, token: string) {
     departamento: fe.fatura.departamento,
     data: fe.fatura.data,
     numero: fe.fatura.numero,
-    fornecedor: fe.fatura.fornecedor,
+    fornecedor: fe.fatura.entidade?.nome || fe.fatura.fornecedor,
     estado: fe.fatura.estado,
     valorEvento: toNum(fe.valor),
     anexoLink: fe.fatura.anexo ? `/share/evento/${token}/anexo/fatura/${fe.fatura.id}` : null,
@@ -284,7 +284,7 @@ sharePublicRouter.get('/evento/:token/anexo/:tipo/:id', async (req, res) => {
     if (tipo === 'fatura') {
       const link = await prisma.faturaEvento.findFirst({
         where: { faturaId: id, eventoId: share.eventoId },
-        include: { fatura: true },
+        include: { fatura: { include: { entidade: { select: { nome: true } } } } },
       });
       if (!link || !link.fatura.anexo) {
         return res.status(404).json({ error: 'Anexo não encontrado' });
@@ -324,7 +324,7 @@ sharePublicRouter.get('/evento/:token/download', async (req, res) => {
     const share = result.share;
 
     const [faturaEventos, receitaEventos] = await Promise.all([
-      prisma.faturaEvento.findMany({ where: { eventoId: share.eventoId }, include: { fatura: true } }),
+      prisma.faturaEvento.findMany({ where: { eventoId: share.eventoId }, include: { fatura: { include: { entidade: { select: { nome: true } } } } } }),
       prisma.receitaEvento.findMany({ where: { eventoId: share.eventoId }, include: { receita: true } }),
     ]);
 
@@ -346,7 +346,7 @@ sharePublicRouter.get('/evento/:token/download', async (req, res) => {
       const f = fe.fatura;
       csvLines.push([
         'Despesa', csvEscape(f.titulo), csvEscape(f.departamento), formatDatePt(f.data),
-        csvEscape(f.fornecedor || ''), csvEscape(f.estado), Number(fe.valor).toFixed(2),
+        csvEscape(f.entidade?.nome || f.fornecedor || ''), csvEscape(f.estado), Number(fe.valor).toFixed(2),
       ].join(';'));
 
       const anexo = f.anexo as any;
@@ -395,7 +395,7 @@ sharePublicRouter.get('/evento/:token/relatorio', async (req, res) => {
     const share = result.share;
 
     const [faturaEventos, receitaEventos] = await Promise.all([
-      prisma.faturaEvento.findMany({ where: { eventoId: share.eventoId }, include: { fatura: true }, orderBy: { fatura: { data: 'desc' } } }),
+      prisma.faturaEvento.findMany({ where: { eventoId: share.eventoId }, include: { fatura: { include: { entidade: { select: { nome: true } } } } }, orderBy: { fatura: { data: 'desc' } } }),
       prisma.receitaEvento.findMany({ where: { eventoId: share.eventoId }, include: { receita: true }, orderBy: { receita: { data: 'desc' } } }),
     ]);
 
@@ -497,7 +497,7 @@ sharePublicRouter.get('/evento/:token/relatorio', async (req, res) => {
             data: formatDatePt(f.data),
             numero: f.numero || '-',
             titulo: f.titulo || '-',
-            fornecedor: f.fornecedor || '-',
+            fornecedor: f.entidade?.nome || f.fornecedor || '-',
             departamento: f.departamento || '-',
             estado: f.estado || '-',
             valor: fmt(toNum(fe.valor)),

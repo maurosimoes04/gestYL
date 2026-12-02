@@ -60,7 +60,7 @@ router.get('/:id/details', async (req, res) => {
       where: { id },
       include: {
         faturaEventos: {
-          include: { fatura: { include: { contaSnc: { select: { codigo: true, nome: true } } } } },
+          include: { fatura: { include: { contaSnc: { select: { codigo: true, nome: true } }, entidade: { select: { id: true, nome: true } } } } },
           orderBy: { fatura: { data: 'desc' } },
         },
         receitaEventos: {
