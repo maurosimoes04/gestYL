@@ -467,7 +467,10 @@ router.get('/balancete-snc', async (req, res) => {
     }
     for (const f of faturas) {
       if (f.contaSnc) {
-        agreg[f.contaSnc.id].total += Number(f.valor);
+        // Despesa numa conta de proveito (ex.: devolução de bilhete em 72)
+        // é um estorno: abate ao proveito em vez de o aumentar.
+        const sinal = f.contaSnc.tipo === 'proveito' ? -1 : 1;
+        agreg[f.contaSnc.id].total += sinal * Number(f.valor);
         agreg[f.contaSnc.id].count++;
       } else {
         semConta.total += Number(f.valor);
@@ -532,8 +535,10 @@ router.get('/balancete-snc/pdf', async (req, res) => {
       if (r.contaSncId) { totais[r.contaSncId].total += Number(r.valor); totais[r.contaSncId].count++; }
       else { semClass++; semClassVal += Number(r.valor); }
     }
+    const tipoConta: Record<number, string> = {};
+    for (const c of contas) tipoConta[c.id] = c.tipo;
     for (const f of faturas) {
-      if (f.contaSncId) { totais[f.contaSncId].total += Number(f.valor); totais[f.contaSncId].count++; }
+      if (f.contaSncId) { totais[f.contaSncId].total += (tipoConta[f.contaSncId] === 'proveito' ? -1 : 1) * Number(f.valor); totais[f.contaSncId].count++; }
       else { semClass++; semClassVal += Number(f.valor); }
     }
 
