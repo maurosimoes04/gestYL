@@ -20,33 +20,56 @@ export function TesourariaPage() {
     })();
   }, []);
 
-  const totais = useMemo(() => {
-    let entradas = 0, saidas = 0;
+  const [conta, setConta] = useState<string>('Banco');
+
+  // Saldo por conta. Transferências internas (Banco ↔ Numerário ↔ A conciliar)
+  // anulam-se no total, por isso o que interessa é o saldo de cada conta.
+  const saldos = useMemo(() => {
+    const acc: Record<string, number> = {};
     items.forEach(m => {
-      const v = Number(m.valor);
-      if (m.tipo === 'entrada') entradas += v;
-      else saidas += v;
+      const v = Number(m.valor) * (m.tipo === 'entrada' ? 1 : -1);
+      acc[m.conta] = (acc[m.conta] || 0) + v;
     });
-    return { entradas, saidas, saldo: entradas - saidas };
+    const ordem = ['Banco', 'Numerário', 'A conciliar'];
+    return Object.entries(acc).sort((a, b) => {
+      const ia = ordem.indexOf(a[0]), ib = ordem.indexOf(b[0]);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a[0].localeCompare(b[0]);
+    });
   }, [items]);
+
+  const visiveis = useMemo(() => {
+    const lst = conta === 'Todas' ? items : items.filter(m => m.conta === conta);
+    return [...lst].sort((a, b) => String(b.data).localeCompare(String(a.data)) || b.id - a.id);
+  }, [items, conta]);
+
+  const hints: Record<string, string> = {
+    'Banco': 'Igual ao extrato Millennium',
+    'Numerário': 'Dinheiro em caixa',
+    'A conciliar': 'Deve tender para 0 €',
+  };
 
   return (
     <>
       <PageHeader title="Tesouraria" subtitle={`${items.length} movimentos registados`} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
-        <KPI label="Entradas" value={fmtEuro(totais.entradas)} accent="good" />
-        <KPI label="Saídas" value={fmtEuro(totais.saidas)} accent="bad" />
-        <KPI label="Saldo" value={fmtEuro(totais.saldo)} accent={totais.saldo >= 0 ? 'good' : 'bad'} />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+        {saldos.map(([c, v]) => (
+          <button key={c} type="button" onClick={() => setConta(c)} className={`text-left rounded-2xl ${conta === c ? 'ring-2 ring-brand' : ''}`}>
+            <KPI label={c} value={fmtEuro(v)} accent={c === 'A conciliar' ? 'brand' : v >= 0 ? 'good' : 'bad'} hint={hints[c]} />
+          </button>
+        ))}
+      </div>
+      <div className="mb-5 text-sm">
+        <button type="button" className={`underline ${conta === 'Todas' ? 'font-semibold' : 'text-ink-soft'}`} onClick={() => setConta('Todas')}>Ver todos os movimentos</button>
       </div>
 
-      {loading ? <LoadingBlock /> : items.length === 0 ? (
+      {loading ? <LoadingBlock /> : visiveis.length === 0 ? (
         <Card><Empty>Sem movimentos.</Empty></Card>
       ) : (
         <Table>
           <THead><TH>Data</TH><TH>Tipo</TH><TH>Descrição</TH><TH>Conta</TH><TH align="right">Valor</TH></THead>
           <TBody>
-            {items.map(m => (
+            {visiveis.map(m => (
               <TR key={m.id}>
                 <TD mono>{fmtData(m.data)}</TD>
                 <TD>
