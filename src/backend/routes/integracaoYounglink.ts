@@ -40,12 +40,14 @@ router.use(integrationLimiter);
 router.use(verifyApiKey);
 
 // --- Mapeamento método pagamento → conta do movimento ---
+// MB WAY, cartões (SumUp/TPA) e transferências caem todos na mesma conta
+// bancária da associação — só o numerário fica numa conta à parte.
 const PAYMENT_METHOD_MAP: Record<string, string> = {
-  MBWAY: 'MB WAY',
-  SUMUP: 'Cartões',
-  CARD_TERMINAL: 'Cartões',
+  MBWAY: 'Banco',
+  SUMUP: 'Banco',
+  CARD_TERMINAL: 'Banco',
   CASH: 'Numerário',
-  TRANSFER: 'Transferência bancária',
+  TRANSFER: 'Banco',
 };
 
 const VALID_ESTADOS = ['Previsto', 'Recebido', 'Cancelado'];
