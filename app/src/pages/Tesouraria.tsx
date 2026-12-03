@@ -30,7 +30,7 @@ export function TesourariaPage() {
       const v = Number(m.valor) * (m.tipo === 'entrada' ? 1 : -1);
       acc[m.conta] = (acc[m.conta] || 0) + v;
     });
-    const ordem = ['Banco', 'Numerário', 'A conciliar'];
+    const ordem = ['Banco', 'Numerário', 'Prestações (Klarna/Sequra)', 'A conciliar'];
     return Object.entries(acc).sort((a, b) => {
       const ia = ordem.indexOf(a[0]), ib = ordem.indexOf(b[0]);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a[0].localeCompare(b[0]);
@@ -46,16 +46,17 @@ export function TesourariaPage() {
     'Banco': 'Igual ao extrato Millennium',
     'Numerário': 'Dinheiro em caixa',
     'A conciliar': 'Deve tender para 0 €',
+    'Prestações (Klarna/Sequra)': 'Negativo = prestações ainda por pagar',
   };
 
   return (
     <>
       <PageHeader title="Tesouraria" subtitle={`${items.length} movimentos registados`} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
         {saldos.map(([c, v]) => (
           <button key={c} type="button" onClick={() => setConta(c)} className={`text-left rounded-2xl ${conta === c ? 'ring-2 ring-brand' : ''}`}>
-            <KPI label={c} value={fmtEuro(v)} accent={c === 'A conciliar' ? 'brand' : v >= 0 ? 'good' : 'bad'} hint={hints[c]} />
+            <KPI label={c} value={fmtEuro(v)} accent={c === 'A conciliar' || c.startsWith('Prestações') ? 'brand' : v >= 0 ? 'good' : 'bad'} hint={hints[c]} />
           </button>
         ))}
       </div>
