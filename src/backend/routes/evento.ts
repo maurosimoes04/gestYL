@@ -2,6 +2,7 @@ import express from 'express';
 import { prisma } from '../config/prisma';
 import { getLogoBuffer, getWhiteLogoBuffer } from '../utils/logo';
 import { drawDetailTable } from '../utils/pdfTable';
+import { entidadeReceita } from '../utils/receitaEntidade';
 
 const router = express.Router();
 
@@ -231,7 +232,7 @@ router.get('/:id/pdf', async (req, res) => {
         rows: receitas.map((r: any) => ({
           data: fmtDate(r.data),
           titulo: r.titulo || '-',
-          entidade: r.entidade?.nome || r.financiador || '-',
+          entidade: entidadeReceita(r),
           snc: r.contaSnc ? `${r.contaSnc.codigo} — ${r.contaSnc.nome}` : '—',
           estado: r.estado || '-',
           valor: fmt(toNum(r.valorEvento)),

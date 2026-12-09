@@ -4,6 +4,7 @@ type PDFDocumentType = PDFKit.PDFDocument;
 import { prisma } from '../config/prisma';
 import { getLogoBuffer, getWhiteLogoBuffer } from '../utils/logo';
 import { gerarNarrativaRelatorio } from '../services/documentAnalysis';
+import { entidadeReceita } from '../utils/receitaEntidade';
 const upload = require('../middleware/upload').default;
 
 const router = express.Router();
@@ -223,7 +224,7 @@ function cofinanciamentoRows(receitas: any[]): { rows: Row[]; total: number } {
   rows.push({ cells: [`Recebido ${fmt(recebidoTot)}  ·  Pendente ${fmt(pendenteTot)}`, ''], color: '#64748b', small: true });
   const porEnt = new Map<string, any[]>();
   fund.forEach((r) => {
-    const e = r.entidade?.nome || (r.financiador && String(r.financiador).trim()) || 'Sem entidade';
+    const e = entidadeReceita(r);
     if (!porEnt.has(e)) porEnt.set(e, []);
     porEnt.get(e)!.push(r);
   });
@@ -303,7 +304,7 @@ function buildEventoData(faturas: any[], receitas: any[], faturaEventos: any[], 
     if (!r) return;
     const v = toNum(re.valor);
     const ev = ensureEv(re.eventoId, re.evento);
-    const ent = (r.financiador && String(r.financiador).trim()) || 'Sem entidade';
+    const ent = entidadeReceita(r);
     if (!ev.recPorEnt.has(ent)) ev.recPorEnt.set(ent, { total: 0, itens: [] });
     const g = ev.recPorEnt.get(ent)!;
     g.total += v;
@@ -329,7 +330,7 @@ function buildEventoData(faturas: any[], receitas: any[], faturaEventos: any[], 
   receitas.forEach((r) => {
     const resto = +(toNum(r.valor) - (receitaAlloc.get(r.id) || 0)).toFixed(2);
     if (resto <= 0) return;
-    const ent = (r.financiador && String(r.financiador).trim()) || 'Sem entidade';
+    const ent = entidadeReceita(r);
     if (!foraRec.has(ent)) foraRec.set(ent, { total: 0, itens: [] });
     const g = foraRec.get(ent)!;
     g.total += resto;
@@ -787,7 +788,7 @@ router.get('/pdf', async (req, res) => {
     if (tipo !== 'despesas') {
       const recPorEntidade: Record<string, number> = {};
       (receitas as any[]).forEach((r) => {
-        const ent = r.entidade?.nome || (r.financiador && String(r.financiador).trim()) || 'Sem entidade';
+        const ent = entidadeReceita(r);
         recPorEntidade[ent] = (recPorEntidade[ent] || 0) + toNum(r.valor);
       });
       renderBars(doc, 'Receitas por Entidade', toArray(recPorEntidade));
@@ -869,7 +870,7 @@ async function apurarDadosAno(ano: number) {
   // Receitas por entidade (financiador)
   const receitasPorEntidade: Record<string, number> = {};
   (receitas as any[]).forEach((r) => {
-    const ent = (r.financiador && String(r.financiador).trim()) || 'Sem entidade';
+    const ent = entidadeReceita(r);
     receitasPorEntidade[ent] = (receitasPorEntidade[ent] || 0) + toNum(r.valor);
   });
 

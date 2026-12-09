@@ -261,7 +261,7 @@ export function SharePublicPage() {
                   <TR key={`r-${r.id}`}>
                     <TD className="font-medium">{r.titulo || '—'}</TD>
                     <TD>{r.categoria || '—'}</TD>
-                    <TD>{r.financiador || '—'}</TD>
+                    <TD>{r.financiador && !/^(associa[çc][aã]o\s+)?young[\s-]?link$/i.test(r.financiador.trim()) ? r.financiador : 'Receitas próprias'}</TD>
                     <TD>{fmtData(r.data)}</TD>
                     <TD>{r.estado ? <Badge variant={estadoVariant(r.estado)}>{r.estado}</Badge> : '—'}</TD>
                     <TD align="right" className="tabular font-medium">

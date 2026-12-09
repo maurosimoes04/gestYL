@@ -130,7 +130,7 @@ export function ReceitasPage() {
                       {r.entidade.nif && <span className="text-xs text-ink-muted ml-2 font-mono">{r.entidade.nif}</span>}
                     </span>
                   ) : (
-                    <span className="text-ink-muted italic">{r.financiador || '—'}</span>
+                    <span className="text-ink-muted italic">{r.financiador && !/^(associa[çc][aã]o\s+)?young[\s-]?link$/i.test(r.financiador.trim()) ? r.financiador : 'Receitas próprias'}</span>
                   )}
                 </TD>
                 <TD>{r.contaSnc ? <SncBadge codigo={r.contaSnc.codigo} /> : <span className="text-bad-ink text-xs">por classificar</span>}</TD>

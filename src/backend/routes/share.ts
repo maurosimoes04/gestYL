@@ -7,6 +7,7 @@ import { prisma } from '../config/prisma';
 import { logAudit } from '../services/audit';
 import { getLogoBuffer } from '../utils/logo';
 import { drawDetailTable } from '../utils/pdfTable';
+import { entidadeReceita } from '../utils/receitaEntidade';
 
 const ACCESS_TTL_HOURS = 12;
 const DEFAULT_EXPIRES_DAYS = 30;
@@ -364,7 +365,7 @@ sharePublicRouter.get('/evento/:token/download', async (req, res) => {
       const r = re.receita;
       csvLines.push([
         'Receita', csvEscape(r.titulo), csvEscape(r.categoria), formatDatePt(r.data),
-        csvEscape(r.financiador || ''), csvEscape(r.estado), Number(re.valor).toFixed(2),
+        csvEscape(entidadeReceita(r)), csvEscape(r.estado), Number(re.valor).toFixed(2),
       ].join(';'));
 
       const anexo = r.anexo as any;
@@ -463,7 +464,7 @@ sharePublicRouter.get('/evento/:token/relatorio', async (req, res) => {
             data: formatDatePt(r.data),
             titulo: r.titulo || '-',
             categoria: r.categoria || '-',
-            financiador: r.financiador || '-',
+            financiador: entidadeReceita(r),
             estado: r.estado || '-',
             valor: fmt(toNum(re.valor)),
           };
