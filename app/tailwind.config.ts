@@ -2,7 +2,9 @@ import type { Config } from 'tailwindcss';
 
 /**
  * Tokens Young-Link.
- * Direção visual: mockup 2 (índigo + violeta, cards suaves, sidebar branca).
+ * Direção visual alinhada com o site/app oficiais (younglink.net):
+ * azul-marinho profundo + neutros "stone" quentes + acento âmbar,
+ * títulos em Bricolage Grotesque, corpo em sans do sistema, cantos suaves.
  * Suporte dark mode via class ("dark") controlada pelo utilizador (toggle manual).
  */
 export default {
@@ -12,25 +14,30 @@ export default {
     extend: {
       colors: {
         brand: {
-          DEFAULT: '#4f46e5',
-          hover: '#4338ca',
-          soft: '#eef2ff',
-          strong: '#3730a3',
+          DEFAULT: '#1e3a8a',   // azul-marinho Young-Link
+          hover: '#172554',     // marinho mais escuro (hover)
+          soft: '#eef2ff',      // tinta marinho muito clara
+          strong: '#172554',
+        },
+        accent: {
+          DEFAULT: '#d97706',   // âmbar/dourado da marca
+          soft: '#fef3c7',
+          ink: '#92400e',
         },
         ink: {
-          DEFAULT: '#0a0a0a',
+          DEFAULT: '#111827',
           soft: '#6b7280',
           muted: '#9ca3af',
           invert: '#f3f4f6',
         },
         surface: {
           DEFAULT: '#ffffff',
-          alt: '#f4f4f8',
-          page: '#f8f9fc',
+          alt: '#fafaf9',       // stone-50
+          page: '#f5f5f4',      // stone-100 (off-white quente)
         },
         line: {
-          DEFAULT: '#e5e7eb',
-          soft: '#f0f0f3',
+          DEFAULT: '#e7e5e4',   // stone-200 (borda quente)
+          soft: '#f0efed',
         },
         good: { DEFAULT: '#16a34a', soft: '#dcfce7', ink: '#166534' },
         bad:  { DEFAULT: '#e11d48', soft: '#ffe4e6', ink: '#be123c' },
@@ -38,18 +45,22 @@ export default {
         info: { DEFAULT: '#0ea5e9', soft: '#e0f2fe', ink: '#075985' },
       },
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        display: ['"Bricolage Grotesque"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
       boxShadow: {
         soft: '0 1px 2px rgba(10,10,10,.04)',
-        card: '0 4px 12px rgba(10,10,10,.06)',
-        lg: '0 10px 30px -8px rgba(10,10,10,.1)',
+        card: '0 4px 14px rgba(10,10,10,.06)',
+        lg: '0 12px 34px -10px rgba(23,37,84,.14)',
       },
       borderRadius: {
-        sm: '6px',
-        DEFAULT: '10px',
-        lg: '14px',
+        sm: '8px',
+        md: '10px',
+        DEFAULT: '12px',
+        lg: '16px',
+        xl: '20px',
+        '2xl': '24px',
       },
       fontSize: {
         xs: ['0.72rem', { lineHeight: '1.4' }],
