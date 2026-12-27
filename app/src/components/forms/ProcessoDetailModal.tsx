@@ -70,6 +70,18 @@ export function ProcessoDetailModal({ processoId, onClose, onEditar, onEliminar 
   const p = data?.evento;
   const tipoBadge = p?.tipo === 'Subsídio' ? 'subsidio' : p?.tipo === 'Investimento' ? 'investimento' : p?.tipo === 'Projeto Anual' ? 'projeto' : 'neutral';
 
+  // Resumo financeiro — lente diferente consoante o tipo de processo.
+  const r = data?.resumo;
+  const isSub = p?.tipo === 'Subsídio';
+  const aprovado = Number(p?.valorAprovado) || 0;
+  // Num subsídio, o "gasto" é o que foi aplicado: despesas diretas + gasto nas atividades financiadas.
+  const gastoSubsidio = r ? r.totalDespesas + r.totalGastoDestinos : 0;
+  const porAplicar = aprovado - gastoSubsidio;
+  const temFinanciamento = (r?.totalFinanciado ?? 0) > 0.005;
+  // Saldo de gestão: inclui o financiamento atribuído por subsídios, para reconciliar.
+  const saldoGestao = r ? r.totalReceitas + r.totalFinanciado - r.totalDespesas : 0;
+  const pctAprov = (v: number) => (aprovado > 0 ? Math.round((v / aprovado) * 100) : 0);
+
   const title = p ? (
     <div className="flex items-center gap-2 flex-wrap">
       <Badge variant={tipoBadge as any}>{p.tipo}</Badge>
@@ -138,23 +150,44 @@ export function ProcessoDetailModal({ processoId, onClose, onEditar, onEliminar 
               </div>
             )}
 
-            {/* KPIs */}
-            <div className="grid grid-cols-3 gap-3 mb-6">
-              <KPI label="Receitas" value={fmtEuro(data.resumo.totalReceitas)} accent="good" hint={`${data.receitas.length} registo(s)`} />
-              <KPI label="Despesas" value={fmtEuro(data.resumo.totalDespesas)} accent="bad" hint={`${data.faturas.length} registo(s)`} />
-              <KPI label="Saldo" value={fmtEuro(data.resumo.saldo)} accent={data.resumo.saldo >= 0 ? 'good' : 'bad'} hint={data.resumo.saldo >= 0 ? 'Resultado positivo' : 'Resultado negativo'} />
-            </div>
-
-            {/* Progresso vs valor aprovado */}
-            {p.tipo === 'Subsídio' && p.valorAprovado != null && Number(p.valorAprovado) > 0 && (
-              <div className="mb-6">
-                <div className="flex justify-between text-xs text-ink-soft mb-1">
-                  <span>Recebido vs aprovado</span>
-                  <span className="font-mono">{fmtEuro(data.resumo.totalReceitas)} / {fmtEuro(p.valorAprovado)}</span>
+            {/* Resumo financeiro — vista adaptada ao tipo de processo */}
+            {isSub ? (
+              <>
+                <div className="grid grid-cols-3 gap-3 mb-3">
+                  <KPI label="Aprovado" value={fmtEuro(aprovado)} accent="brand" hint={aprovado > 0 ? (p.numeroProcesso ? `Proc. ${p.numeroProcesso}` : undefined) : 'sem valor aprovado'} />
+                  <KPI label="Recebido" value={fmtEuro(data.resumo.totalReceitas)} accent="good" hint={aprovado > 0 ? `${pctAprov(data.resumo.totalReceitas)}% do aprovado` : `${data.receitas.length} registo(s)`} />
+                  <KPI label="Gasto / aplicado" value={fmtEuro(gastoSubsidio)} accent="bad" hint={aprovado > 0 ? `${pctAprov(gastoSubsidio)}% do aprovado` : 'direto + atividades'} />
                 </div>
-                <div className="h-2 bg-surface-alt rounded-full overflow-hidden">
-                  <div className="h-full bg-gradient-to-r from-brand to-brand-hover" style={{ width: `${Math.min(100, (data.resumo.totalReceitas / Number(p.valorAprovado)) * 100)}%` }} />
-                </div>
+                {aprovado > 0 && (
+                  <>
+                    <div className="h-2 bg-surface-alt rounded-full overflow-hidden mb-1">
+                      <div className="h-full bg-gradient-to-r from-brand to-brand-hover" style={{ width: `${Math.min(100, pctAprov(data.resumo.totalReceitas))}%` }} />
+                    </div>
+                    <div className="flex justify-between text-xs text-ink-soft mb-4">
+                      <span>Recebido vs aprovado</span>
+                      <span className="font-mono">{fmtEuro(data.resumo.totalReceitas)} / {fmtEuro(aprovado)}</span>
+                    </div>
+                    <div className="mb-6 rounded-xl border border-line bg-surface-page px-4 py-3 flex items-center justify-between">
+                      <span className="text-sm text-ink-soft">{porAplicar >= -0.005 ? 'Por aplicar / justificar' : 'Gasto acima do aprovado'}</span>
+                      <span className={`font-mono font-semibold ${porAplicar >= -0.005 ? 'text-brand' : 'text-bad-ink'}`}>
+                        {porAplicar >= -0.005 ? fmtEuro(porAplicar) : `+${fmtEuro(Math.abs(porAplicar))}`}
+                      </span>
+                    </div>
+                  </>
+                )}
+              </>
+            ) : temFinanciamento ? (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                <KPI label="Receitas próprias" value={fmtEuro(data.resumo.totalReceitas)} accent="good" hint={`${data.receitas.length} registo(s)`} />
+                <KPI label="Financiamento" value={fmtEuro(data.resumo.totalFinanciado)} accent="info" hint="de subsídios" />
+                <KPI label="Despesas" value={fmtEuro(data.resumo.totalDespesas)} accent="bad" hint={`${data.faturas.length} registo(s)`} />
+                <KPI label="Saldo" value={fmtEuro(saldoGestao)} accent={saldoGestao >= -0.005 ? 'good' : 'bad'} hint={saldoGestao >= -0.005 ? 'Resultado positivo' : 'Resultado negativo'} />
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-3 mb-6">
+                <KPI label="Receitas" value={fmtEuro(data.resumo.totalReceitas)} accent="good" hint={`${data.receitas.length} registo(s)`} />
+                <KPI label="Despesas" value={fmtEuro(data.resumo.totalDespesas)} accent="bad" hint={`${data.faturas.length} registo(s)`} />
+                <KPI label="Saldo" value={fmtEuro(saldoGestao)} accent={saldoGestao >= -0.005 ? 'good' : 'bad'} hint={saldoGestao >= -0.005 ? 'Resultado positivo' : 'Resultado negativo'} />
               </div>
             )}
 

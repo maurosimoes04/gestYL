@@ -189,11 +189,13 @@ router.get('/:id/pdf', async (req, res) => {
           },
           orderBy: { receita: { data: 'desc' } },
         },
+        alocacoesComoOrigem: { select: { destinoId: true, valor: true } },
+        alocacoesComoDestino: { select: { valor: true } },
       },
     });
     if (!evento) return res.status(404).json({ error: 'Processo não encontrado' });
 
-    const { faturaEventos, receitaEventos, ...eventoData } = evento;
+    const { faturaEventos, receitaEventos, alocacoesComoOrigem, alocacoesComoDestino, ...eventoData } = evento;
     const faturas = faturaEventos.map(fe => ({ ...fe.fatura, valorEvento: Number(fe.valor) }));
     const receitas = receitaEventos.map(re => ({ ...re.receita, valorEvento: Number(re.valor) }));
     const toNum = (v: any) => Number(v) || 0;
@@ -201,8 +203,19 @@ router.get('/:id/pdf', async (req, res) => {
     const fmtDate = (d: string | Date) => new Date(d).toLocaleDateString('pt-PT');
     const totalDespesas = faturas.reduce((s, f) => s + toNum(f.valorEvento), 0);
     const totalReceitas = receitas.reduce((s, r) => s + toNum(r.valorEvento), 0);
-    const saldo = totalReceitas - totalDespesas;
+    // Financiamento recebido de subsídios/projetos e gasto real nas atividades financiadas.
+    const totalFinanciado = alocacoesComoDestino.reduce((s, a) => s + toNum(a.valor), 0);
+    const destinoIds = alocacoesComoOrigem.map(a => a.destinoId);
+    let totalGastoDestinos = 0;
+    if (destinoIds.length) {
+      const gd = await prisma.faturaEvento.groupBy({ by: ['eventoId'], where: { eventoId: { in: destinoIds } }, _sum: { valor: true } });
+      totalGastoDestinos = gd.reduce((s, g) => s + toNum(g._sum.valor), 0);
+    }
     const tipo = (eventoData as any).tipo || 'Evento';
+    const aprovadoPdf = Number((eventoData as any).valorAprovado) || 0;
+    const gastoSubsidio = totalDespesas + totalGastoDestinos;      // aplicado num subsídio
+    const porAplicar = aprovadoPdf - gastoSubsidio;
+    const saldoGestao = totalReceitas + totalFinanciado - totalDespesas;
     const estado = (eventoData as any).estado || '';
 
     const doc = new PDFDocument({ margin: 40, size: 'A4' });
@@ -249,20 +262,36 @@ router.get('/:id/pdf', async (req, res) => {
       doc.fillColor(fg).fontSize(8).font('Helvetica-Bold').text(label.toUpperCase(), x + 12, kpiY + 10, { characterSpacing: 1.3 });
       doc.fontSize(17).font('Helvetica-Bold').text(value, x + 12, kpiY + 25);
     };
-    drawKPI(40, 'Receitas', fmt(totalReceitas), '#dcfce7', '#166534');
-    drawKPI(40 + kpiW + 5, 'Despesas', fmt(totalDespesas), '#fee2e2', '#991b1b');
-    drawKPI(40 + 2 * (kpiW + 5), 'Saldo', fmt(saldo), saldo >= 0 ? '#dcfce7' : '#fee2e2', saldo >= 0 ? '#166534' : '#991b1b');
+    if (tipo === 'Subsídio') {
+      drawKPI(40, 'Aprovado', aprovadoPdf ? fmt(aprovadoPdf) : '—', '#eef2ff', '#3730a3');
+      drawKPI(40 + kpiW + 5, 'Recebido', fmt(totalReceitas), '#dcfce7', '#166534');
+      drawKPI(40 + 2 * (kpiW + 5), 'Gasto / aplicado', fmt(gastoSubsidio), '#fee2e2', '#991b1b');
+    } else {
+      const temFin = totalFinanciado > 0.005;
+      drawKPI(40, temFin ? 'Receitas próprias' : 'Receitas', fmt(totalReceitas), '#dcfce7', '#166534');
+      drawKPI(40 + kpiW + 5, 'Despesas', fmt(totalDespesas), '#fee2e2', '#991b1b');
+      drawKPI(40 + 2 * (kpiW + 5), 'Saldo', fmt(saldoGestao), saldoGestao >= 0 ? '#dcfce7' : '#fee2e2', saldoGestao >= 0 ? '#166534' : '#991b1b');
+    }
     doc.y = kpiY + 70;
     doc.fillColor('#0a0a0a').strokeColor('#0a0a0a');
 
-    // === Progresso para Subsídios ===
-    if (tipo === 'Subsídio' && (eventoData as any).valorAprovado) {
-      const aprovado = Number((eventoData as any).valorAprovado);
-      const pct = Math.min(100, (totalReceitas / aprovado) * 100);
+    // Financiamento de subsídios (eventos/projetos) — incluído no saldo.
+    if (tipo !== 'Subsídio' && totalFinanciado > 0.005) {
+      doc.fontSize(9).fillColor('#3730a3').text(`Financiamento de subsídios (incluído no saldo): ${fmt(totalFinanciado)}`, 40, doc.y);
+      doc.y += 16;
+      doc.fillColor('#0a0a0a');
+    }
+
+    // === Progresso / aplicação para Subsídios ===
+    if (tipo === 'Subsídio' && aprovadoPdf) {
+      const pct = Math.min(100, (totalReceitas / aprovadoPdf) * 100);
       doc.fontSize(9).fillColor('#4b5563').text(`Recebido vs aprovado: ${pct.toFixed(1)}%`, 40, doc.y);
       doc.y += 14;
       doc.rect(40, doc.y, 515, 8).fill('#eef2ff');
       doc.rect(40, doc.y, 515 * (pct / 100), 8).fill('#4f46e5');
+      doc.y += 16;
+      doc.fontSize(9).fillColor(porAplicar >= -0.005 ? '#3730a3' : '#991b1b')
+         .text(`${porAplicar >= -0.005 ? 'Por aplicar / justificar' : 'Gasto acima do aprovado'}: ${fmt(Math.abs(porAplicar))}`, 40, doc.y);
       doc.y += 20;
       doc.fillColor('#0a0a0a');
     }
