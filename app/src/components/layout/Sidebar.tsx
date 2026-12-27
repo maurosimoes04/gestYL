@@ -38,19 +38,20 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <aside className={cn(
-      'bg-white border-r border-line flex flex-col transition-all shrink-0',
+      'bg-gradient-to-b from-brand to-brand-strong text-white flex flex-col transition-all shrink-0 h-full',
       collapsed ? 'w-16' : 'w-60',
     )}>
-      <div className="px-4 py-4 border-b border-line-soft flex items-center justify-between gap-2">
+      <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <img src="/app/logo-original.png" alt="Young-Link" className={cn(
-            'object-contain shrink-0',
-            collapsed ? 'w-12 h-12' : 'w-32 h-14',
-          )} />
-          {!collapsed && <div className="text-[0.68rem] uppercase tracking-wider text-ink-muted">2026</div>}
+          <img
+            src={collapsed ? '/app/yl-mark.png' : '/app/logo-white.png'}
+            alt="Young-Link"
+            className={cn('object-contain shrink-0', collapsed ? 'w-9 h-9 mx-auto' : 'w-32 h-12')}
+          />
+          {!collapsed && <div className="text-[0.68rem] uppercase tracking-wider text-white/50">2026</div>}
         </div>
         <button onClick={() => setCollapsed(!collapsed)}
-                className="p-1 rounded hover:bg-surface-alt text-ink-soft hidden md:block"
+                className="p-1 rounded hover:bg-white/10 text-white/60 hover:text-white hidden md:block transition-colors"
                 title={collapsed ? 'Expandir' : 'Colapsar'}>
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
         </button>
@@ -73,27 +74,27 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </nav>
 
-      <div className="p-3 border-t border-line-soft">
+      <div className="p-3 border-t border-white/10">
         {!collapsed && email && (
           <div className="flex items-center gap-2 px-2 pb-2.5" title={email}>
-            <div className="w-7 h-7 rounded-full bg-brand-soft text-brand text-xs font-bold grid place-items-center shrink-0">
+            <div className="w-7 h-7 rounded-full bg-white/15 text-white text-xs font-bold grid place-items-center shrink-0">
               {email.slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs text-ink font-medium truncate">{email}</div>
-              {role && <div className="text-[0.65rem] uppercase tracking-wider text-ink-muted">{role}</div>}
+              <div className="text-xs text-white font-medium truncate">{email}</div>
+              {role && <div className="text-[0.65rem] uppercase tracking-wider text-white/50">{role}</div>}
             </div>
           </div>
         )}
         <button
           onClick={() => signOut()}
-          className={cn('w-full inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm text-ink-soft hover:bg-surface-alt hover:text-bad-ink border border-line transition-colors',
+          className={cn('w-full inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm text-white/70 hover:bg-white/10 hover:text-white border border-white/15 transition-colors',
                        collapsed && 'justify-center px-0')}>
           <LogOut className="w-4 h-4 shrink-0" />
           {!collapsed && <span>Terminar sessão</span>}
         </button>
         {!collapsed && (
-          <div className="pt-3 text-center text-[0.65rem] text-ink-muted uppercase tracking-widest font-semibold">
+          <div className="pt-3 text-center text-[0.65rem] text-white/35 uppercase tracking-widest font-semibold">
             Gestor YL · 2026
           </div>
         )}
@@ -108,18 +109,23 @@ function SidebarLink({ to, icon: Icon, label, end, collapsed, onClick }: {
   return (
     <NavLink to={to} end={end} onClick={onClick}
              className={({ isActive }) => cn(
-               'flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
-               isActive ? 'bg-brand-soft text-brand' : 'text-ink-soft hover:bg-surface-alt hover:text-ink',
+               'group relative flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
+               isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/5 hover:text-white',
                collapsed && 'justify-center px-0',
              )}
              title={collapsed ? label : undefined}>
-      <Icon className="w-4 h-4 shrink-0" />
-      {!collapsed && <span>{label}</span>}
+      {({ isActive }) => (
+        <>
+          {isActive && !collapsed && <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-accent" />}
+          <Icon className={cn('w-4 h-4 shrink-0 transition-colors', isActive && 'text-accent')} />
+          {!collapsed && <span>{label}</span>}
+        </>
+      )}
     </NavLink>
   );
 }
 
 function GroupLabel({ children, collapsed }: { children: React.ReactNode; collapsed: boolean }) {
-  if (collapsed) return <div className="my-2 h-px bg-line-soft" />;
-  return <div className="px-3 pt-4 pb-1 text-[0.68rem] uppercase tracking-wider text-ink-muted font-semibold">{children}</div>;
+  if (collapsed) return <div className="my-2 h-px bg-white/10" />;
+  return <div className="px-3 pt-4 pb-1 text-[0.68rem] uppercase tracking-wider text-white/40 font-semibold">{children}</div>;
 }
