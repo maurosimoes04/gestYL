@@ -1,15 +1,15 @@
 import { useEffect, useState, FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { FormField } from '@/components/ui/FormField';
 import { Card, KPI } from '@/components/ui/Card';
 import { Badge, estadoVariant } from '@/components/ui/Badge';
 import { Table, THead, TH, TBody, TR, TD } from '@/components/ui/Table';
-import { Spinner } from '@/components/ui/Spinner';
+import { BrandLoader } from '@/components/ui/Spinner';
+import { AuthShell } from '@/components/ui/AuthShell';
 import { fmtEuro, fmtData } from '@/lib/format';
 import { Lock, Download, FileText, ShieldAlert, ExternalLink } from 'lucide-react';
-import { ylWatermarkStyle } from '@/lib/ylWatermark';
 
 type ShareReceita = {
   id: number;
@@ -115,7 +115,7 @@ export function SharePublicPage() {
   }
 
   if (phase === 'loading') {
-    return <AuthShell><div className="flex items-center justify-center gap-3 py-12"><Spinner /><span className="text-sm text-ink-soft">A verificar sessão…</span></div></AuthShell>;
+    return <AuthShell><div className="flex flex-col items-center justify-center gap-3 py-8"><BrandLoader /><span className="text-sm text-ink-soft">A verificar sessão…</span></div></AuthShell>;
   }
 
   if (phase === 'login') {
@@ -134,8 +134,7 @@ export function SharePublicPage() {
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <FormField label="Password" required>
-            <Input
-              type="password"
+            <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
@@ -144,7 +143,7 @@ export function SharePublicPage() {
             />
           </FormField>
           {error && (
-            <div className="text-xs text-bad-ink bg-bad-soft border border-bad/20 rounded-md px-3 py-2">
+            <div className="text-xs text-bad-ink bg-bad-soft border border-bad/20 rounded-xl px-3 py-2">
               {error}
             </div>
           )}
@@ -189,7 +188,7 @@ export function SharePublicPage() {
 
   return (
     <div className="min-h-screen bg-surface-page">
-      <header className="bg-white border-b border-line">
+      <header className="bg-white/85 backdrop-blur-xl border-b border-line sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-5 py-3 flex items-center gap-3">
           <img src="/app/logo-original.png" alt="Young-Link" className="w-28 h-10 object-contain" />
           <div className="h-5 w-px bg-line" />
@@ -334,18 +333,3 @@ function renderAnexo(link?: string | null) {
   );
 }
 
-function AuthShell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-soft via-surface-page to-accent-soft p-4 overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={ylWatermarkStyle(0.05)} />
-      <div className="relative w-full max-w-sm">
-        <div className="flex flex-col items-center gap-3 mb-6">
-          <img src="/app/logo-original.png" alt="Young-Link" className="w-56 h-28 object-contain" />
-        </div>
-        <div className="bg-white rounded-lg border border-line shadow-card p-6">
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}

@@ -3,6 +3,8 @@ import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
 import { AppLayout } from './components/layout/AppLayout';
 import { LoginPage } from './pages/Login';
+import { ForgotPasswordPage } from './pages/ForgotPassword';
+import { ResetPasswordPage } from './pages/ResetPassword';
 import { ResumoPage } from './pages/Resumo';
 import { DespesasPage } from './pages/Despesas';
 import { ReceitasPage } from './pages/Receitas';
@@ -36,6 +38,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/share/evento/:token" element={<Lazy><SharePublicPage /></Lazy>} />
       <Route element={<Protected />}>
         <Route element={<AppLayout />}>
