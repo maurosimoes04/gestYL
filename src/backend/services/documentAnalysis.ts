@@ -143,7 +143,17 @@ function obterValidacaoManual(analiseIA: any) {
 
 function construirAnaliseIA(existente: any, extraido: any, divergencias: string[], analisadoEm: string) {
   const payload: any = { extraido, divergencias, analisadoEm };
-  const validacaoManual = obterValidacaoManual(existente);
+  let validacaoManual = obterValidacaoManual(existente);
+  if (divergencias.length === 0) {
+    // Sem divergências → auto-validar (se ainda não estiver validado).
+    if (!validacaoManual?.validada) {
+      validacaoManual = { validada: true, validadaEm: new Date().toISOString(), via: 'ia-auto' };
+    }
+  } else if (validacaoManual?.via === 'ia-auto') {
+    // Surgiram divergências e a validação era automática → volta a alerta.
+    // (Uma validação feita por humano mantém-se — é uma decisão humana.)
+    validacaoManual = null;
+  }
   if (validacaoManual) payload.validacaoManual = validacaoManual;
   return payload;
 }

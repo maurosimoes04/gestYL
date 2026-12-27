@@ -21,7 +21,7 @@ interface AnaliseIA {
   extraido?: Record<string, any>;
   divergencias?: string[];
   analisadoEm?: string;
-  validacaoManual?: { validada: boolean; porQuem?: string; em?: string };
+  validacaoManual?: { validada: boolean; porQuem?: string; em?: string; via?: string };
 }
 
 interface ItemIA {
@@ -69,6 +69,7 @@ export function IAPage() {
   const [auditResults, setAuditResults] = useState<AuditResult[]>([]);
   const [aplicando, setAplicando] = useState<string | null>(null);
   const [aplicandoDoc, setAplicandoDoc] = useState<string | null>(null);
+  const [loteBusy, setLoteBusy] = useState<null | 'aplicar' | 'validar'>(null);
   const readonly = role === 'fiscal';
 
   async function reload() {
@@ -116,6 +117,32 @@ export function IAPage() {
       toast(validada ? 'Marcada como validada' : 'Validação removida', 'success');
       reload();
     } catch (e: any) { toast(e.message || 'Erro', 'error'); }
+  }
+
+  async function aplicarLote() {
+    const alvos = todos.filter(i => (i.analiseIA?.divergencias?.length || 0) > 0 && i.analiseIA?.validacaoManual?.validada !== true);
+    if (!alvos.length) return;
+    if (!confirm(`Aplicar os dados da IA a ${alvos.length} registo(s) com alertas? Os campos divergentes são corrigidos e marcados como validados.`)) return;
+    setLoteBusy('aplicar');
+    let ok = 0, fail = 0;
+    for (const i of alvos) {
+      try { await apiPost(`/${i.tipo === 'fatura' ? 'faturas' : 'receitas'}/${i.id}/aplicar-ia`); ok++; } catch { fail++; }
+    }
+    toast(`${ok} aplicada(s)${fail ? `, ${fail} falha(s)` : ''}`, fail ? 'error' : 'success');
+    setLoteBusy(null); reload();
+  }
+
+  async function validarLote() {
+    const alvos = todos.filter(i => (i.analiseIA?.divergencias?.length || 0) === 0 && i.analiseIA?.validacaoManual?.validada !== true);
+    if (!alvos.length) return;
+    if (!confirm(`Marcar ${alvos.length} registo(s) sem divergências como validados?`)) return;
+    setLoteBusy('validar');
+    let ok = 0, fail = 0;
+    for (const i of alvos) {
+      try { await apiPost(`/${i.tipo === 'fatura' ? 'faturas' : 'receitas'}/${i.id}/validar-ia`, { validada: true }); ok++; } catch { fail++; }
+    }
+    toast(`${ok} validada(s)${fail ? `, ${fail} falha(s)` : ''}`, fail ? 'error' : 'success');
+    setLoteBusy(null); reload();
   }
 
   async function aplicarCorrecao(item: ItemIA) {
@@ -233,6 +260,21 @@ export function IAPage() {
         </div>
       </Card>
 
+      {!readonly && (kpis.alertas > 0 || kpis.ok > 0) && (
+        <div className="flex flex-wrap gap-2 mb-4">
+          {kpis.alertas > 0 && (
+            <Button size="sm" variant="primary" loading={loteBusy === 'aplicar'} icon={<Zap className="w-4 h-4" />} onClick={aplicarLote}>
+              Aplicar a todos os alertas ({kpis.alertas})
+            </Button>
+          )}
+          {kpis.ok > 0 && (
+            <Button size="sm" variant="ghost" loading={loteBusy === 'validar'} icon={<Shield className="w-4 h-4" />} onClick={validarLote}>
+              Validar todas as OK ({kpis.ok})
+            </Button>
+          )}
+        </div>
+      )}
+
       {loading ? <LoadingBlock /> : lista.length === 0 ? (
         <Card><Empty icon={<Sparkles className="w-10 h-10" />}>Nenhum registo no filtro atual.</Empty></Card>
       ) : (
@@ -250,7 +292,7 @@ export function IAPage() {
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                       <Badge variant={item.tipo === 'fatura' ? 'bad' : 'good'}>{item.tipo === 'fatura' ? 'Despesa' : 'Receita'}</Badge>
                       {item.contaSnc && <SncBadge codigo={item.contaSnc.codigo} />}
-                      {validada && <Badge variant="brand"><Shield className="w-3 h-3 inline mr-1" />Validada</Badge>}
+                      {validada && <Badge variant="brand"><Shield className="w-3 h-3 inline mr-1" />{ia.validacaoManual?.via === 'ia-auto' ? 'Validada (IA)' : 'Validada'}</Badge>}
                       {!validada && divs.length === 0 && <Badge variant="good"><CheckCircle2 className="w-3 h-3 inline mr-1" />OK</Badge>}
                       {alerta && <Badge variant="bad"><AlertTriangle className="w-3 h-3 inline mr-1" />{divs.length} divergência(s)</Badge>}
                     </div>
