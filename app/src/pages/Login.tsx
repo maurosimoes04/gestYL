@@ -1,5 +1,6 @@
 import { useState, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -13,6 +14,7 @@ export function LoginPage() {
   const { toast } = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: FormEvent) {
@@ -44,7 +46,15 @@ export function LoginPage() {
             <Input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoFocus />
           </FormField>
           <FormField label="Password" required>
-            <Input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+            <div className="relative">
+              <Input type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} required className="pr-11" />
+              <button type="button" onClick={() => setShowPassword(s => !s)}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-ink-soft hover:text-brand hover:bg-brand-soft transition-all duration-150 ease-spring active:scale-90"
+                      title={showPassword ? 'Ocultar password' : 'Mostrar password'}
+                      aria-label={showPassword ? 'Ocultar password' : 'Mostrar password'}>
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </FormField>
           <Button type="submit" loading={loading} className="w-full justify-center mt-2">
             Entrar
