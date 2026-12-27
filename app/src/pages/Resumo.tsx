@@ -98,7 +98,7 @@ export function ResumoPage() {
           </div>
 
           {bal.semClassificacao && (
-            <div className="mt-6 bg-warn-soft border border-warn/30 rounded-lg px-4 py-3 flex items-start gap-3">
+            <div className="mt-6 bg-warn-soft border border-warn/30 rounded-xl px-4 py-3 flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-warn-ink shrink-0 mt-0.5" />
               <div className="text-sm text-warn-ink">
                 <strong>{bal.semClassificacao.count}</strong> registo(s) sem classificação SNC ({fmtEuro(bal.semClassificacao.total)}).

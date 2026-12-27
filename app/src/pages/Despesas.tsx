@@ -155,7 +155,7 @@ export function DespesasPage() {
                            success: 'Fatura aberta numa nova aba',
                            error: (e) => e?.message || 'Não foi possível abrir',
                          })}
-                         className="p-1.5 text-ink-soft hover:text-brand hover:bg-brand-soft rounded" title="Ver fatura">
+                         className="p-1.5 text-ink-soft hover:text-brand hover:bg-brand-soft rounded-lg transition-all duration-150 ease-spring active:scale-90" title="Ver fatura">
                         <Paperclip className="w-4 h-4" />
                       </button>
                     )}
@@ -166,18 +166,18 @@ export function DespesasPage() {
                            success: 'Comprovativo aberto numa nova aba',
                            error: (e) => e?.message || 'Não foi possível abrir',
                          })}
-                         className="p-1.5 text-ink-soft hover:text-good hover:bg-good-soft rounded" title="Ver comprovativo de pagamento">
+                         className="p-1.5 text-ink-soft hover:text-good hover:bg-good-soft rounded-lg transition-all duration-150 ease-spring active:scale-90" title="Ver comprovativo de pagamento">
                         <Receipt className="w-4 h-4" />
                       </button>
                     )}
                     {!readonly && (
                       <>
                         <button onClick={() => { setEditing(f); setShowForm(true); }}
-                                className="p-1.5 text-ink-soft hover:text-brand hover:bg-brand-soft rounded" title="Editar">
+                                className="p-1.5 text-ink-soft hover:text-brand hover:bg-brand-soft rounded-lg transition-all duration-150 ease-spring active:scale-90" title="Editar">
                           <Pencil className="w-4 h-4" />
                         </button>
                         <button onClick={() => remover(f)}
-                                className="p-1.5 text-ink-soft hover:text-bad-ink hover:bg-bad-soft rounded" title="Eliminar">
+                                className="p-1.5 text-ink-soft hover:text-bad-ink hover:bg-bad-soft rounded-lg transition-all duration-150 ease-spring active:scale-90" title="Eliminar">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </>
