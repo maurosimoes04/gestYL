@@ -38,7 +38,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <aside className={cn(
-      'bg-gradient-to-b from-brand to-brand-strong text-white flex flex-col transition-all shrink-0 h-full',
+      'bg-gradient-to-b from-brand/80 to-brand-strong/80 backdrop-blur-2xl backdrop-saturate-150 border-r border-white/10 text-white flex flex-col transition-all shrink-0 h-full',
       collapsed ? 'w-16' : 'w-60',
     )}>
       <div className="px-4 py-4 border-b border-white/10 flex items-center gap-2">
@@ -110,14 +110,14 @@ function SidebarLink({ to, icon: Icon, label, end, collapsed, onClick }: {
     <NavLink to={to} end={end} onClick={onClick}
              className={({ isActive }) => cn(
                'group relative flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
-               isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/5 hover:text-white',
+               isActive ? 'bg-white/15 text-white' : 'text-white/65 hover:bg-white/5 hover:text-white',
                collapsed && 'justify-center px-0',
              )}
              title={collapsed ? label : undefined}>
       {({ isActive }) => (
         <>
-          {isActive && !collapsed && <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-accent" />}
-          <Icon className={cn('w-4 h-4 shrink-0 transition-colors', isActive && 'text-accent')} />
+          {isActive && !collapsed && <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-white shadow-[0_0_10px_2px_rgba(255,255,255,0.75)]" />}
+          <Icon className={cn('w-4 h-4 shrink-0 transition-colors', isActive && 'text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.65)]')} />
           {!collapsed && <span>{label}</span>}
         </>
       )}
