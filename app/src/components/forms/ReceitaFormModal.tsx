@@ -8,6 +8,8 @@ import { SugestaoSncButton } from '@/components/ui/SugestaoSncButton';
 import { EntidadeSelect } from '@/components/ui/EntidadeSelect';
 import { ProcessoSelect } from '@/components/ui/ProcessoSelect';
 import { FileDropzone } from '@/components/ui/FileDropzone';
+import { Spinner } from '@/components/ui/Spinner';
+import { Sparkles } from 'lucide-react';
 import { apiPost, apiPut } from '@/lib/api';
 import { openProtected } from '@/lib/download';
 import { useToast } from '@/contexts/ToastContext';
@@ -51,10 +53,62 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
   const [eventoId, setEventoId] = useState<number | null>(draftData?.eventoId ?? receita?.receitaEventos?.[0]?.eventoId ?? null);
   const [anexo, setAnexo] = useState<File | null>(null);
   const [removerAnexo, setRemoverAnexo] = useState(false);
+  const [extraindo, setExtraindo] = useState(false);
+  const [iaPreenchido, setIaPreenchido] = useState<string[]>([]);
 
   useEffect(() => {
     draft.save({ titulo, contaSncId, entidadeId, valor, data, estado, observacoes, eventoId });
   }, [titulo, contaSncId, entidadeId, valor, data, estado, observacoes, eventoId]);
+
+  // Autocomplete: lê o documento anexado e pré-preenche os campos ainda vazios.
+  async function lerDocumento(file: File) {
+    setExtraindo(true);
+    setIaPreenchido([]);
+    try {
+      const fd = new FormData();
+      fd.append('anexo', file);
+      const { extraido } = await apiPost<{ extraido: any }>('/receitas/extrair', fd);
+      const feitos: string[] = [];
+      const hoje = new Date().toISOString().slice(0, 10);
+      let entidadeNome: string | null = null;
+
+      if (extraido?.valor != null && !valor) { setValor(String(extraido.valor)); feitos.push('valor'); }
+      if (extraido?.data && (!data || data === hoje)) { setData(String(extraido.data).slice(0, 10)); feitos.push('data'); }
+      if (extraido?.fornecedor && !titulo) { setTitulo(String(extraido.fornecedor)); feitos.push('título'); }
+
+      // Associar a entidade JÁ EXISTENTE por NIF ou nome (não cria novas).
+      if (!entidadeId) {
+        let match = extraido?.nif
+          ? entidades.find(e => e.nif && e.nif.replace(/\s+/g, '').toUpperCase() === String(extraido.nif).replace(/\s+/g, '').toUpperCase())
+          : undefined;
+        if (!match && extraido?.fornecedor) {
+          const n = String(extraido.fornecedor).trim().toLowerCase();
+          match = entidades.find(e => { const en = e.nome.trim().toLowerCase(); return en.includes(n) || n.includes(en); });
+        }
+        if (match) { setEntidadeId(match.id); entidadeNome = match.nome; feitos.push('financiador'); }
+      }
+
+      // Sugerir conta SNC (se ainda não escolhida), com base no que foi lido.
+      if (!contaSncId) {
+        try {
+          const sug = await apiPost<any>('/ia-snc/sugerir-form', {
+            tipo: 'receita',
+            titulo: titulo || extraido?.fornecedor || 'Receita',
+            valor: extraido?.valor ?? parseFloat(valor) ?? 0,
+            data: extraido?.data || data,
+            entidadeNome,
+            descricao: observacoes || null,
+          });
+          if (sug?.sugerida?.id) { setContaSncId(sug.sugerida.id); feitos.push('conta SNC'); }
+        } catch { /* SNC é best-effort */ }
+      }
+
+      setIaPreenchido(feitos);
+      toast(feitos.length ? `IA preencheu: ${feitos.join(', ')}. Confirma antes de guardar.` : 'A IA não encontrou campos neste documento', feitos.length ? 'success' : 'info');
+    } catch (e: any) {
+      toast(e.message || 'Não foi possível ler o documento', 'error');
+    } finally { setExtraindo(false); }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -147,9 +201,23 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
             <Textarea value={observacoes} onChange={e => setObservacoes(e.target.value)} rows={2} />
           </FormField>
           <FormField label={receita?.anexo && !removerAnexo ? 'Substituir anexo' : 'Anexo (PDF/JPG/PNG)'}>
+            <div className="mb-2 flex items-start gap-2 rounded-md bg-accent-soft text-accent-ink px-3 py-2 text-xs">
+              <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <span>Anexa o documento e a <strong>IA preenche sozinha</strong> o valor, data, financiador e conta SNC. Confirma antes de guardar.</span>
+            </div>
+            {extraindo && (
+              <div className="mb-2 flex items-center gap-2 text-xs text-brand">
+                <Spinner className="w-3.5 h-3.5" /> A ler o documento com IA…
+              </div>
+            )}
+            {!extraindo && iaPreenchido.length > 0 && (
+              <div className="mb-2 flex items-start gap-2 text-xs text-good">
+                <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Preenchido pela IA: {iaPreenchido.join(', ')}. Confirma os valores.
+              </div>
+            )}
             <FileDropzone
               value={anexo}
-              onChange={setAnexo}
+              onChange={(f) => { setAnexo(f); if (f) lerDocumento(f); }}
               current={receita?.anexo?.originalName && !removerAnexo ? {
                 name: receita.anexo.originalName,
                 onOpen: () => promise(openProtected(`/receitas/${receita.id}/anexo`), {

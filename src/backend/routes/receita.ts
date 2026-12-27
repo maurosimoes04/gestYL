@@ -3,7 +3,7 @@ import { prisma } from '../config/prisma';
 import { Prisma } from '@prisma/client';
 import upload from '../middleware/upload';
 import { syncMovimentoParaReceita } from '../services/movimentoSync';
-import { analisarReceita, definirValidacaoIA, recompararReceita, aplicarCorrecaoIA } from '../services/documentAnalysis';
+import { analisarReceita, definirValidacaoIA, recompararReceita, aplicarCorrecaoIA, extrairCamposDocumento } from '../services/documentAnalysis';
 import { streamToBuffer } from '../utils/streamToBuffer';
 
 const router = express.Router();
@@ -131,6 +131,21 @@ router.get('/:id', async (req, res) => {
     res.json(receita);
   } catch (err) {
     res.status(500).json({ error: 'Erro ao obter receita' });
+  }
+});
+
+// POST /receitas/extrair — lê um documento (ainda não guardado) e devolve os campos
+// extraídos pela IA, para pré-preencher o formulário (autocomplete do registo).
+router.post('/extrair', upload.single('anexo'), async (req, res) => {
+  try {
+    const file = req.file;
+    if (!file) return res.status(400).json({ error: 'Sem ficheiro para ler' });
+    const extraido = await extrairCamposDocumento(file.buffer, file.mimetype);
+    if (!extraido) return res.status(502).json({ error: 'IA sem resposta (ou sem chave configurada)' });
+    res.json({ extraido });
+  } catch (error: any) {
+    console.error('Erro ao extrair dados da receita:', error.message || error);
+    res.status(500).json({ error: 'Erro ao ler o documento' });
   }
 });
 

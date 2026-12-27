@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'path';
 import { Prisma } from '@prisma/client';
 import { syncMovimentoParaFatura } from '../services/movimentoSync';
-import { analisarFatura, definirValidacaoIA, recompararFatura, aplicarCorrecaoIA } from '../services/documentAnalysis';
+import { analisarFatura, definirValidacaoIA, recompararFatura, aplicarCorrecaoIA, extrairCamposDocumento } from '../services/documentAnalysis';
 import { backfillFaturasAntigas } from '../services/backfillFaturasAntigas';
 import { streamToBuffer } from '../utils/streamToBuffer';
 
@@ -372,6 +372,22 @@ router.delete('/:id', async (req, res) => {
   } catch (error) {
     console.error('Erro ao eliminar fatura:', error.message || error);
     res.status(500).json({ error: 'Erro ao eliminar fatura' });
+  }
+});
+
+// POST /faturas/extrair — lê um documento (ainda não guardado) e devolve os campos
+// extraídos pela IA, para pré-preencher o formulário (autocomplete do registo).
+router.post('/extrair', uploadDespesa, async (req, res) => {
+  try {
+    const files = req.files as any;
+    const file = files?.anexo?.[0];
+    if (!file) return res.status(400).json({ error: 'Sem ficheiro para ler' });
+    const extraido = await extrairCamposDocumento(file.buffer, file.mimetype);
+    if (!extraido) return res.status(502).json({ error: 'IA sem resposta (ou sem chave configurada)' });
+    res.json({ extraido });
+  } catch (error: any) {
+    console.error('Erro ao extrair dados da fatura:', error.message || error);
+    res.status(500).json({ error: 'Erro ao ler o documento' });
   }
 });
 
