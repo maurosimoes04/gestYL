@@ -169,6 +169,44 @@ export async function definirValidacaoIA(tipo: TipoDocumentoIA, id: number, vali
   return prisma.receita.update({ where: { id }, data: { analiseIA: nextAnaliseIA as any } });
 }
 
+// Aplica ao registo os campos extraídos pela IA (corrige as divergências), marca como
+// validado (aceite pelo utilizador) e recompara (as divergências ficam resolvidas).
+// Devolve o registo atualizado para o chamador sincronizar a Tesouraria.
+export async function aplicarCorrecaoIA(tipo: TipoDocumentoIA, id: number) {
+  if (tipo === 'fatura') {
+    const fatura = await prisma.fatura.findUnique({ where: { id } });
+    const extraido = (fatura?.analiseIA as any)?.extraido as CamposExtraidos | undefined;
+    if (!fatura || !extraido) return null;
+    const data: any = {};
+    if (extraido.valor != null) data.valor = extraido.valor;
+    if (extraido.data) data.data = new Date(extraido.data);
+    if (extraido.numero) data.numero = String(extraido.numero);
+    if (extraido.fornecedor) data.fornecedor = String(extraido.fornecedor);
+    if (extraido.nif) data.fornecedorNif = String(extraido.nif);
+    data.analiseIA = {
+      ...(fatura.analiseIA as any),
+      validacaoManual: { validada: true, validadaEm: new Date().toISOString(), via: 'ia-aplicada' },
+    };
+    const updated = await prisma.fatura.update({ where: { id }, data });
+    await recompararFatura(id);
+    return updated;
+  }
+  const receita = await prisma.receita.findUnique({ where: { id } });
+  const extraido = (receita?.analiseIA as any)?.extraido as CamposExtraidos | undefined;
+  if (!receita || !extraido) return null;
+  const data: any = {};
+  if (extraido.valor != null) data.valor = extraido.valor;
+  if (extraido.data) data.data = new Date(extraido.data);
+  if (extraido.fornecedor) data.financiador = String(extraido.fornecedor);
+  data.analiseIA = {
+    ...(receita.analiseIA as any),
+    validacaoManual: { validada: true, validadaEm: new Date().toISOString(), via: 'ia-aplicada' },
+  };
+  const updated = await prisma.receita.update({ where: { id }, data });
+  await recompararReceita(id);
+  return updated;
+}
+
 export function compararFatura(extraido: CamposExtraidos, fatura: { valor: any; data: Date; fornecedor: string | null; fornecedorNif: string | null; numero: string | null }): string[] {
   const divergencias: string[] = [];
   if (extraido.valor != null && valoresDivergem(extraido.valor, Number(fatura.valor))) {

@@ -68,6 +68,7 @@ export function IAPage() {
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditResults, setAuditResults] = useState<AuditResult[]>([]);
   const [aplicando, setAplicando] = useState<string | null>(null);
+  const [aplicandoDoc, setAplicandoDoc] = useState<string | null>(null);
   const readonly = role === 'fiscal';
 
   async function reload() {
@@ -115,6 +116,18 @@ export function IAPage() {
       toast(validada ? 'Marcada como validada' : 'Validação removida', 'success');
       reload();
     } catch (e: any) { toast(e.message || 'Erro', 'error'); }
+  }
+
+  async function aplicarCorrecao(item: ItemIA) {
+    const divs = item.analiseIA?.divergencias || [];
+    if (!confirm(`Aplicar ao registo os dados extraídos pela IA? Vão ser corrigidos os campos divergentes:\n\n${divs.join('\n')}\n\nA despesa/receita fica marcada como validada.`)) return;
+    const key = `${item.tipo}-${item.id}`;
+    setAplicandoDoc(key);
+    try {
+      await apiPost(`/${item.tipo === 'fatura' ? 'faturas' : 'receitas'}/${item.id}/aplicar-ia`);
+      toast('Correções da IA aplicadas', 'success');
+      reload();
+    } catch (e: any) { toast(e.message || 'Erro', 'error'); } finally { setAplicandoDoc(null); }
   }
 
   async function reanalisar(item: ItemIA) {
@@ -294,10 +307,15 @@ export function IAPage() {
                   <div className="ml-auto flex gap-2">
                     {!readonly && (
                       <>
+                        {alerta && (
+                          <Button size="sm" variant="primary" loading={aplicandoDoc === key} icon={<Zap className="w-4 h-4" />} onClick={() => aplicarCorrecao(item)}>
+                            Aplicar dados da IA
+                          </Button>
+                        )}
                         {validada ? (
                           <Button size="sm" variant="ghost" icon={<ShieldOff className="w-4 h-4" />} onClick={() => validar(item, false)}>Remover validação</Button>
                         ) : (
-                          <Button size="sm" variant={alerta ? 'primary' : 'ghost'} icon={<Shield className="w-4 h-4" />} onClick={() => validar(item, true)}>
+                          <Button size="sm" variant="ghost" icon={<Shield className="w-4 h-4" />} onClick={() => validar(item, true)}>
                             Validar manualmente
                           </Button>
                         )}

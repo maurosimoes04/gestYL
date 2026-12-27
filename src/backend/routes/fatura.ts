@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'path';
 import { Prisma } from '@prisma/client';
 import { syncMovimentoParaFatura } from '../services/movimentoSync';
-import { analisarFatura, definirValidacaoIA, recompararFatura } from '../services/documentAnalysis';
+import { analisarFatura, definirValidacaoIA, recompararFatura, aplicarCorrecaoIA } from '../services/documentAnalysis';
 import { backfillFaturasAntigas } from '../services/backfillFaturasAntigas';
 import { streamToBuffer } from '../utils/streamToBuffer';
 
@@ -411,6 +411,20 @@ router.post('/:id/validar-ia', async (req, res) => {
   } catch (error: any) {
     console.error('Erro ao validar IA da fatura:', error.message || error);
     res.status(500).json({ error: 'Erro ao validar IA da fatura' });
+  }
+});
+
+// POST /faturas/:id/aplicar-ia — aplica os dados extraídos pela IA (corrige divergências)
+router.post('/:id/aplicar-ia', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const updated = await aplicarCorrecaoIA('fatura', id);
+    if (!updated) return res.status(400).json({ error: 'Sem dados da IA para aplicar' });
+    await syncMovimentoParaFatura(updated);
+    res.json(updated);
+  } catch (error: any) {
+    console.error('Erro ao aplicar IA da fatura:', error.message || error);
+    res.status(500).json({ error: 'Erro ao aplicar correção da IA' });
   }
 });
 

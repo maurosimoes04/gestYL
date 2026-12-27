@@ -3,7 +3,7 @@ import { prisma } from '../config/prisma';
 import { Prisma } from '@prisma/client';
 import upload from '../middleware/upload';
 import { syncMovimentoParaReceita } from '../services/movimentoSync';
-import { analisarReceita, definirValidacaoIA, recompararReceita } from '../services/documentAnalysis';
+import { analisarReceita, definirValidacaoIA, recompararReceita, aplicarCorrecaoIA } from '../services/documentAnalysis';
 import { streamToBuffer } from '../utils/streamToBuffer';
 
 const router = express.Router();
@@ -170,6 +170,20 @@ router.post('/:id/validar-ia', async (req, res) => {
   } catch (error: any) {
     console.error('Erro ao validar IA da receita:', error.message || error);
     res.status(500).json({ error: 'Erro ao validar IA da receita' });
+  }
+});
+
+// POST /receitas/:id/aplicar-ia — aplica os dados extraídos pela IA (corrige divergências)
+router.post('/:id/aplicar-ia', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const updated = await aplicarCorrecaoIA('receita', id);
+    if (!updated) return res.status(400).json({ error: 'Sem dados da IA para aplicar' });
+    await syncMovimentoParaReceita(updated);
+    res.json(updated);
+  } catch (error: any) {
+    console.error('Erro ao aplicar IA da receita:', error.message || error);
+    res.status(500).json({ error: 'Erro ao aplicar correção da IA' });
   }
 });
 
