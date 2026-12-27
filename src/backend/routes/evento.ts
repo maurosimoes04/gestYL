@@ -27,12 +27,38 @@ function sanitizeProcesso(body: any) {
   return payload;
 }
 
+// Alocações orçamentais: processo origem -> destinos [{destinoId, valor}].
+// Devolve null se o campo não vier no body (não mexer nas alocações existentes).
+function parseAlocacoes(body: any): { destinoId: number; valor: number }[] | null {
+  const raw = body.alocacoes;
+  if (raw === undefined) return null;
+  let arr: any[] = [];
+  try { arr = JSON.parse(typeof raw === 'string' ? raw : JSON.stringify(raw)); } catch { return null; }
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .map(a => ({ destinoId: Number(a.destinoId), valor: parseFloat(a.valor) }))
+    .filter(a => Number.isInteger(a.destinoId) && a.destinoId > 0 && !isNaN(a.valor) && a.valor > 0);
+}
+
+async function replaceAlocacoes(origemId: number, alocacoes: { destinoId: number; valor: number }[]) {
+  const limpas = alocacoes.filter(a => a.destinoId !== origemId); // nunca a si próprio
+  await prisma.processoAlocacao.deleteMany({ where: { origemId } });
+  if (limpas.length) {
+    await prisma.processoAlocacao.createMany({
+      data: limpas.map(a => ({ origemId, destinoId: a.destinoId, valor: a.valor })),
+      skipDuplicates: true,
+    });
+  }
+}
+
 router.post('/', async (req, res) => {
   try {
     const payload = sanitizeProcesso(req.body);
     if (!payload.nome) return res.status(400).json({ error: 'Nome do processo é obrigatório' });
     if (!payload.tipo) payload.tipo = 'Evento';
     const evento = await prisma.evento.create({ data: payload });
+    const aloc = parseAlocacoes(req.body);
+    if (aloc && aloc.length) await replaceAlocacoes(evento.id, aloc);
     res.status(201).json(evento);
   } catch (err: any) {
     console.error('Erro criar processo:', err.message || err);
@@ -68,6 +94,12 @@ router.get('/:id/details', async (req, res) => {
           include: { receita: { include: { contaSnc: { select: { codigo: true, nome: true } } } } },
           orderBy: { receita: { data: 'desc' } },
         },
+        alocacoesComoOrigem: {
+          include: { destino: { select: { id: true, nome: true, tipo: true, estado: true } } },
+        },
+        alocacoesComoDestino: {
+          include: { origem: { select: { id: true, nome: true, tipo: true } } },
+        },
       },
     });
     if (!evento) return res.status(404).json({ error: 'Evento não encontrado' });
@@ -78,11 +110,20 @@ router.get('/:id/details', async (req, res) => {
     const totalDespesas = evento.faturaEventos.reduce((s, fe) => s + toNum(fe.valor), 0);
     const totalReceitas = evento.receitaEventos.reduce((s, re) => s + toNum(re.valor), 0);
 
+    // Distribuição orçamental: para onde este processo (origem) afeta orçamento,
+    // e por que processos (origens) este é financiado.
+    const distribuicao = evento.alocacoesComoOrigem.map(a => ({ id: a.id, destinoId: a.destinoId, valor: toNum(a.valor), destino: a.destino }));
+    const financiadoPor = evento.alocacoesComoDestino.map(a => ({ id: a.id, origemId: a.origemId, valor: toNum(a.valor), origem: a.origem }));
+    const totalDistribuido = distribuicao.reduce((s, a) => s + a.valor, 0);
+    const totalFinanciado = financiadoPor.reduce((s, a) => s + a.valor, 0);
+
     res.json({
-      evento: { ...evento, faturaEventos: undefined, receitaEventos: undefined },
+      evento: { ...evento, faturaEventos: undefined, receitaEventos: undefined, alocacoesComoOrigem: undefined, alocacoesComoDestino: undefined },
       faturas,
       receitas,
-      resumo: { totalDespesas, totalReceitas, saldo: totalReceitas - totalDespesas },
+      distribuicao,
+      financiadoPor,
+      resumo: { totalDespesas, totalReceitas, saldo: totalReceitas - totalDespesas, totalDistribuido, totalFinanciado },
     });
   } catch (err) {
     res.status(500).json({ error: 'Erro ao obter detalhes do evento' });
@@ -302,11 +343,14 @@ router.get('/:id', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   try {
+    const id = Number(req.params.id);
     const payload = sanitizeProcesso(req.body);
     const evento = await prisma.evento.update({
-      where: { id: Number(req.params.id) },
+      where: { id },
       data: payload,
     });
+    const aloc = parseAlocacoes(req.body);
+    if (aloc !== null) await replaceAlocacoes(id, aloc);
     res.json(evento);
   } catch (err: any) {
     console.error('Erro atualizar processo:', err.message || err);
@@ -324,6 +368,7 @@ router.delete('/:id', async (req, res) => {
       prisma.eventoShare.deleteMany({ where: { eventoId: id } }),
       prisma.faturaEvento.deleteMany({ where: { eventoId: id } }),
       prisma.receitaEvento.deleteMany({ where: { eventoId: id } }),
+      prisma.processoAlocacao.deleteMany({ where: { OR: [{ origemId: id }, { destinoId: id }] } }),
       prisma.evento.delete({ where: { id } }),
     ]);
 

@@ -21,11 +21,14 @@ interface Props {
   onEliminar: (p: Processo) => void;
 }
 
+interface ProcRef { id: number; nome: string; tipo: string; estado?: string }
 interface Details {
   evento: Processo;
   faturas: Array<Fatura & { valorEvento: number }>;
   receitas: Array<Receita & { valorEvento: number }>;
-  resumo: { totalDespesas: number; totalReceitas: number; saldo: number };
+  distribuicao: Array<{ id: number; destinoId: number; valor: number; destino: ProcRef }>;
+  financiadoPor: Array<{ id: number; origemId: number; valor: number; origem: ProcRef }>;
+  resumo: { totalDespesas: number; totalReceitas: number; saldo: number; totalDistribuido: number; totalFinanciado: number };
 }
 
 export function ProcessoDetailModal({ processoId, onClose, onEditar, onEliminar }: Props) {
@@ -97,6 +100,22 @@ export function ProcessoDetailModal({ processoId, onClose, onEditar, onEliminar 
               )}
             </div>
 
+            {/* Financiado por (este processo recebe orçamento de subsídios/projetos) */}
+            {data.financiadoPor.length > 0 && (
+              <div className="mb-5 rounded-lg border border-brand/20 bg-brand-soft/50 p-3">
+                <div className="text-[0.68rem] uppercase tracking-wider text-brand-strong font-semibold mb-2">Financiado por</div>
+                <div className="flex flex-wrap gap-2">
+                  {data.financiadoPor.map(f => (
+                    <span key={f.id} className="inline-flex items-center gap-2 bg-white border border-line rounded-full px-3 py-1 text-sm">
+                      <span className="text-ink">{f.origem.nome}</span>
+                      <span className="text-ink-muted text-xs">{f.origem.tipo}</span>
+                      <span className="font-mono font-semibold text-brand">{fmtEuro(f.valor)}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* KPIs */}
             <div className="grid grid-cols-3 gap-3 mb-6">
               <KPI label="Receitas" value={fmtEuro(data.resumo.totalReceitas)} accent="good" hint={`${data.receitas.length} registo(s)`} />
@@ -114,6 +133,32 @@ export function ProcessoDetailModal({ processoId, onClose, onEditar, onEliminar 
                 <div className="h-2 bg-surface-alt rounded-full overflow-hidden">
                   <div className="h-full bg-gradient-to-r from-brand to-purple-600" style={{ width: `${Math.min(100, (data.resumo.totalReceitas / Number(p.valorAprovado)) * 100)}%` }} />
                 </div>
+              </div>
+            )}
+
+            {/* Distribuição orçamental por processos */}
+            {data.distribuicao.length > 0 && (
+              <div className="mb-6">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="text-sm font-semibold text-brand">Distribuição orçamental ({data.distribuicao.length})</h4>
+                  <span className="text-xs text-ink-soft font-mono">
+                    {fmtEuro(data.resumo.totalDistribuido)}
+                    {p.valorAprovado != null && Number(p.valorAprovado) > 0 && <> / {fmtEuro(p.valorAprovado)}</>}
+                  </span>
+                </div>
+                <Table>
+                  <THead><TH>Processo</TH><TH>Tipo</TH><TH>Estado</TH><TH align="right">Valor afetado</TH></THead>
+                  <TBody>
+                    {data.distribuicao.map(a => (
+                      <TR key={a.id}>
+                        <TD>{a.destino.nome}</TD>
+                        <TD><Badge variant="neutral">{a.destino.tipo}</Badge></TD>
+                        <TD>{a.destino.estado && <Badge variant={estadoVariant(a.destino.estado)}>{a.destino.estado}</Badge>}</TD>
+                        <TD align="right" mono className="font-semibold text-brand">{fmtEuro(a.valor)}</TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
               </div>
             )}
 
