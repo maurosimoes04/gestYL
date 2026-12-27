@@ -2,11 +2,11 @@ import { InputHTMLAttributes, TextareaHTMLAttributes, SelectHTMLAttributes, forw
 import { cn } from '@/lib/cn';
 
 const baseInput = cn(
-  'w-full px-3 py-2 text-sm text-ink bg-white border border-line rounded-md',
+  'w-full px-3.5 py-2 text-sm text-ink bg-white border border-line rounded-xl',
   'placeholder:text-ink-muted',
-  'transition-colors',
+  'transition-all duration-200 ease-ios',
   'hover:border-ink-muted',
-  'focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20',
+  'focus:outline-none focus:border-brand focus:ring-4 focus:ring-brand/15',
   'disabled:bg-surface-alt disabled:text-ink-soft disabled:cursor-not-allowed disabled:hover:border-line',
   'read-only:bg-surface-alt read-only:text-ink-soft read-only:hover:border-line',
 );

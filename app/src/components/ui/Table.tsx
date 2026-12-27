@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn';
 
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className="rounded-lg border border-line bg-white overflow-hidden">
+    <div className="rounded-xl border border-line bg-white overflow-hidden shadow-soft">
       <div className="overflow-x-auto">
         <table className={cn('w-full text-sm', className)}>{children}</table>
       </div>
@@ -13,7 +13,7 @@ export function Table({ children, className }: { children: ReactNode; className?
 
 export function THead({ children }: { children: ReactNode }) {
   return (
-    <thead className="bg-surface-alt">
+    <thead className="bg-surface-alt/85 backdrop-blur-sm sticky top-0 z-10">
       <tr>{children}</tr>
     </thead>
   );
@@ -35,7 +35,7 @@ export function TBody({ children }: { children: ReactNode }) {
 
 export function TR({ children, onClick, className }: { children: ReactNode; onClick?: () => void; className?: string }) {
   return (
-    <tr onClick={onClick} className={cn(onClick && 'cursor-pointer hover:bg-surface-page', className)}>
+    <tr onClick={onClick} className={cn('transition-colors duration-150', onClick && 'cursor-pointer hover:bg-brand-soft/40', className)}>
       {children}
     </tr>
   );

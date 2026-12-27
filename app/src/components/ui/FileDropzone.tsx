@@ -94,12 +94,12 @@ export function FileDropzone({
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
         className={cn(
-          'relative flex items-center gap-3 px-4 py-4 rounded-lg border-2 border-dashed transition-all cursor-pointer select-none',
-          'bg-white',
-          over && !disabled && 'border-brand bg-brand-soft/60 scale-[1.01]',
+          'relative flex items-center gap-3 px-4 py-4 rounded-xl border-2 border-dashed transition-all duration-200 ease-spring cursor-pointer select-none',
+          'bg-white active:scale-[.99]',
+          over && !disabled && 'border-brand bg-brand-soft/60 scale-[1.02] shadow-card',
           !over && !hasFile && !disabled && 'border-line hover:border-brand/60 hover:bg-brand-soft/30',
           hasFile && 'border-good/40 bg-good-soft/40',
-          disabled && 'opacity-60 cursor-not-allowed',
+          disabled && 'opacity-60 cursor-not-allowed active:scale-100',
         )}
       >
         <div className={cn(

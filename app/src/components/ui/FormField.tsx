@@ -32,7 +32,7 @@ export function FormGrid({ children, cols = 2, className }: { children: ReactNod
 export function FormSection({ title, children, className, accent }: { title?: string; children: ReactNode; className?: string; accent?: boolean }) {
   return (
     <div className={cn(
-      'rounded-lg border p-4 mb-4 bg-white',
+      'rounded-xl border p-4 mb-4 bg-white transition-colors duration-200',
       accent ? 'border-brand/40 ring-1 ring-brand/10' : 'border-line',
       className,
     )}>

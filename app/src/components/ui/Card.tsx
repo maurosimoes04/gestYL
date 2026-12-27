@@ -18,8 +18,8 @@ export function Card({ interactive, accent, className, children, ...rest }: Card
   return (
     <div
       className={cn(
-        'bg-white rounded-lg border border-line shadow-soft p-5',
-        interactive && 'cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-card hover:border-ink-muted',
+        'bg-white rounded-xl border border-line shadow-soft p-5',
+        interactive && 'cursor-pointer transition-all duration-200 ease-spring hover:-translate-y-0.5 hover:shadow-card hover:border-ink-muted active:scale-[.99] active:translate-y-0',
         accent && accents[accent],
         className,
       )}
