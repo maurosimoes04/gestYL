@@ -131,7 +131,7 @@ async function buildEventoPayload(share: any, token: string) {
     }),
     prisma.receitaEvento.findMany({
       where: { eventoId: share.eventoId },
-      include: { receita: true },
+      include: { receita: { include: { contaSnc: { select: { codigo: true } } } } },
       orderBy: { receita: { data: 'desc' } },
     }),
   ]);
@@ -156,7 +156,7 @@ async function buildEventoPayload(share: any, token: string) {
     titulo: re.receita.titulo,
     categoria: re.receita.categoria,
     data: re.receita.data,
-    financiador: re.receita.financiador,
+    financiador: entidadeReceita(re.receita),
     estado: re.receita.estado,
     valorEvento: toNum(re.valor),
     anexoLink: re.receita.anexo ? `/share/evento/${token}/anexo/receita/${re.receita.id}` : null,
@@ -326,7 +326,7 @@ sharePublicRouter.get('/evento/:token/download', async (req, res) => {
 
     const [faturaEventos, receitaEventos] = await Promise.all([
       prisma.faturaEvento.findMany({ where: { eventoId: share.eventoId }, include: { fatura: { include: { entidade: { select: { nome: true } } } } } }),
-      prisma.receitaEvento.findMany({ where: { eventoId: share.eventoId }, include: { receita: true } }),
+      prisma.receitaEvento.findMany({ where: { eventoId: share.eventoId }, include: { receita: { include: { contaSnc: { select: { codigo: true } } } } } }),
     ]);
 
     const zipName = `${sanitizeFilename(share.evento.nome)}.zip`;
@@ -397,7 +397,7 @@ sharePublicRouter.get('/evento/:token/relatorio', async (req, res) => {
 
     const [faturaEventos, receitaEventos] = await Promise.all([
       prisma.faturaEvento.findMany({ where: { eventoId: share.eventoId }, include: { fatura: { include: { entidade: { select: { nome: true } } } } }, orderBy: { fatura: { data: 'desc' } } }),
-      prisma.receitaEvento.findMany({ where: { eventoId: share.eventoId }, include: { receita: true }, orderBy: { receita: { data: 'desc' } } }),
+      prisma.receitaEvento.findMany({ where: { eventoId: share.eventoId }, include: { receita: { include: { contaSnc: { select: { codigo: true } } } } }, orderBy: { receita: { data: 'desc' } } }),
     ]);
 
     const toNum = (v: any) => Number(v) || 0;

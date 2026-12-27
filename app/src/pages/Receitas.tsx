@@ -17,6 +17,15 @@ import type { Receita } from '@/lib/types';
 import { ReceitaFormModal } from '@/components/forms/ReceitaFormModal';
 import { NovoComRascunhos } from '@/components/ui/NovoComRascunhos';
 
+// Só financiamentos (cofinanciamentos, subsídios, patrocínios, doações, SNC 75x/59/258)
+// se mostram pela entidade. Bilhetes, vendas e serviços são receitas próprias.
+function ehFinanciamento(r: Receita): boolean {
+  const c = (r.categoria || '').toLowerCase();
+  if (/cofinanc|subs[ií]d|patroc[ií]n|doa[çc]|donativ/.test(c)) return true;
+  const cod = r.contaSnc?.codigo || '';
+  return cod.startsWith('75') || cod.startsWith('59') || cod === '258';
+}
+
 export function ReceitasPage() {
   const { toast, promise } = useToast();
   const { role } = useAuth();
@@ -133,13 +142,15 @@ export function ReceitasPage() {
                 <TD mono>{fmtData(r.data)}</TD>
                 <TD><div className="font-medium text-ink">{r.titulo}</div></TD>
                 <TD>
-                  {r.entidade ? (
+                  {r.entidade && ehFinanciamento(r) ? (
                     <span>
                       {r.entidade.nome}
                       {r.entidade.nif && <span className="text-xs text-ink-muted ml-2 font-mono">{r.entidade.nif}</span>}
                     </span>
+                  ) : ehFinanciamento(r) && r.financiador && !/^(associa[çc][aã]o\s+)?young[\s-]?link$/i.test(r.financiador.trim()) ? (
+                    <span className="text-ink-muted italic">{r.financiador}</span>
                   ) : (
-                    <span className="text-ink-muted italic">{r.financiador && !/^(associa[çc][aã]o\s+)?young[\s-]?link$/i.test(r.financiador.trim()) ? r.financiador : 'Receitas próprias'}</span>
+                    <span className="text-ink-muted italic">Receitas próprias</span>
                   )}
                 </TD>
                 <TD>{r.contaSnc ? <SncBadge codigo={r.contaSnc.codigo} /> : <span className="text-bad-ink text-xs">por classificar</span>}</TD>
