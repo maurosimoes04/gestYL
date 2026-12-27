@@ -148,7 +148,7 @@ export function TopNav() {
       <div className="mx-auto max-w-[1600px] px-4 md:px-6 h-16 flex items-center gap-3">
         {/* Logótipo */}
         <NavLink to="/" className="flex items-center shrink-0 active:scale-95 transition-transform duration-200">
-          <img src="/app/logo-white.png" alt="Young-Link" className="h-9 w-auto object-contain" />
+          <img src="/app/logo-white.png" alt="Young-Link" className="h-12 w-auto object-contain" />
         </NavLink>
 
         {/* Navegação desktop */}
