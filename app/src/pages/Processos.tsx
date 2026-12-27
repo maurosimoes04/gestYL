@@ -66,6 +66,20 @@ export function ProcessosPage() {
     return true;
   }), [processos, tipo, estado, ano]);
 
+  // Resumo global dos subsídios visíveis: quanto já entrou e quanto falta entrar.
+  const resumoSubsidios = useMemo(() => {
+    const subs = filtrados.filter(p => p.tipo === 'Subsídio' && p.valorAprovado != null);
+    let aprovado = 0, recebido = 0;
+    subs.forEach(p => {
+      const ap = Number(p.valorAprovado) || 0;
+      aprovado += ap;
+      recebido += Math.min(Number(p.recebido) || 0, ap); // não conta recebido acima do aprovado
+    });
+    const falta = Math.max(0, aprovado - recebido);
+    const pct = aprovado > 0 ? Math.round((recebido / aprovado) * 100) : 0;
+    return { count: subs.length, aprovado, recebido, falta, pct };
+  }, [filtrados]);
+
   const badgeVariant = (t: string) => t === 'Subsídio' ? 'subsidio' : t === 'Investimento' ? 'investimento' : t === 'Projeto Anual' ? 'projeto' : 'neutral';
 
   return (
@@ -105,6 +119,34 @@ export function ProcessosPage() {
         </p>
       )}
 
+      {resumoSubsidios.count > 0 && (
+        <Card className="mb-5 p-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-semibold text-ink">
+              Resumo dos subsídios <span className="text-ink-soft font-normal">({resumoSubsidios.count})</span>
+            </h3>
+            <span className="text-xs text-ink-soft">{resumoSubsidios.pct}% recebido</span>
+          </div>
+          <div className="grid grid-cols-3 gap-4 mb-3">
+            <div>
+              <div className="text-[0.68rem] uppercase tracking-wider text-ink-muted">Aprovado</div>
+              <div className="font-mono tabular text-lg font-bold text-brand">{fmtEuro(resumoSubsidios.aprovado)}</div>
+            </div>
+            <div>
+              <div className="text-[0.68rem] uppercase tracking-wider text-ink-muted">Já entrou</div>
+              <div className="font-mono tabular text-lg font-bold text-good-ink">{fmtEuro(resumoSubsidios.recebido)}</div>
+            </div>
+            <div>
+              <div className="text-[0.68rem] uppercase tracking-wider text-ink-muted">Falta entrar</div>
+              <div className="font-mono tabular text-lg font-bold text-accent-ink">{fmtEuro(resumoSubsidios.falta)}</div>
+            </div>
+          </div>
+          <div className="h-2.5 bg-line rounded-full overflow-hidden">
+            <div className="h-full bg-good transition-all duration-500 ease-spring" style={{ width: `${resumoSubsidios.pct}%` }} />
+          </div>
+        </Card>
+      )}
+
       {!loaded ? <LoadingBlock /> : filtrados.length === 0 ? (
         <Card><Empty icon={<Filter className="w-10 h-10" />}>Sem processos.</Empty></Card>
       ) : (
@@ -123,9 +165,30 @@ export function ProcessosPage() {
                 <span>{fmtData(p.data_inicio) || '—'} → {fmtData(p.data_fim) || '—'}</span>
               </div>
               {p.tipo === 'Subsídio' && (
-                <div className="mt-3 pt-3 border-t border-line-soft text-xs space-y-1">
+                <div className="mt-3 pt-3 border-t border-line-soft text-xs space-y-1.5">
                   {p.numeroProcesso && <div className="text-ink-soft">Processo nº <span className="font-mono text-ink">{p.numeroProcesso}</span></div>}
-                  {p.valorAprovado != null && <div className="font-mono tabular font-semibold text-ink">{fmtEuro(p.valorAprovado)} aprovados</div>}
+                  {p.valorAprovado != null ? (() => {
+                    const ap = Number(p.valorAprovado) || 0;
+                    const rec = Math.min(Number(p.recebido) || 0, ap);
+                    const falta = Math.max(0, ap - rec);
+                    const pct = ap > 0 ? Math.round((rec / ap) * 100) : 0;
+                    return (
+                      <>
+                        <div className="flex items-center justify-between font-mono tabular">
+                          <span className="font-semibold text-good-ink">{fmtEuro(rec)}</span>
+                          <span className="text-ink-soft">de {fmtEuro(ap)}</span>
+                        </div>
+                        <div className="h-1.5 bg-line rounded-full overflow-hidden">
+                          <div className="h-full bg-good" style={{ width: `${pct}%` }} />
+                        </div>
+                        <div className={falta > 0 ? 'text-accent-ink font-medium' : 'text-good-ink font-medium'}>
+                          {falta > 0 ? `Falta entrar ${fmtEuro(falta)}` : 'Totalmente recebido ✓'}
+                        </div>
+                      </>
+                    );
+                  })() : (
+                    (p.recebido ?? 0) > 0 && <div className="font-mono tabular text-good-ink">{fmtEuro(p.recebido)} recebido</div>
+                  )}
                 </div>
               )}
             </div>

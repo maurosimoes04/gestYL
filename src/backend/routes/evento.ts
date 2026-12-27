@@ -73,7 +73,16 @@ router.get('/', async (_req, res) => {
     const eventos = await prisma.evento.findMany({
       include: { pessoa: { select: { id: true, nome: true } } },
     });
-    res.json(eventos);
+    // Totais por processo: recebido (receitas associadas) e gasto (despesas associadas).
+    const [recs, gastos] = await Promise.all([
+      prisma.receitaEvento.groupBy({ by: ['eventoId'], _sum: { valor: true } }),
+      prisma.faturaEvento.groupBy({ by: ['eventoId'], _sum: { valor: true } }),
+    ]);
+    const recMap: Record<number, number> = {};
+    recs.forEach(r => { recMap[r.eventoId] = Number(r._sum.valor ?? 0); });
+    const gastoMap: Record<number, number> = {};
+    gastos.forEach(g => { gastoMap[g.eventoId] = Number(g._sum.valor ?? 0); });
+    res.json(eventos.map(e => ({ ...e, recebido: recMap[e.id] ?? 0, gasto: gastoMap[e.id] ?? 0 })));
   } catch (err) {
     res.status(500).json({ error: 'Erro ao listar eventos' });
   }

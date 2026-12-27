@@ -91,6 +91,8 @@ export interface Processo {
   valorAprovado?: number | null;
   contaSncReceitaId?: number | null;
   contaSncDespesaId?: number | null;
+  recebido?: number;
+  gasto?: number;
 }
 
 export interface Documento {
