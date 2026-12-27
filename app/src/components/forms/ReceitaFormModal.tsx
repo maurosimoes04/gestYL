@@ -15,21 +15,27 @@ import { fmtData } from '@/lib/format';
 import { openProtected } from '@/lib/download';
 import { useToast } from '@/contexts/ToastContext';
 import { useCatalogos } from '@/hooks/useCatalogos';
-import { useFormDraft } from '@/hooks/useFormDraft';
+import { useFormDraft, novoDraftId } from '@/hooks/useFormDraft';
 import type { Receita } from '@/lib/types';
 
 interface Props {
   receita: Receita | null;
+  draftId?: string | null;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
+export function ReceitaFormModal({ receita, draftId, onClose, onSaved }: Props) {
   const { toast, promise } = useToast();
   const { contas, entidades, reload: reloadCatalogos } = useCatalogos();
   const [saving, setSaving] = useState(false);
   const isNew = !receita;
-  const draft = useFormDraft<Record<string, any>>('receita', isNew);
+  const [draftKey] = useState(() => draftId || (isNew ? novoDraftId() : ''));
+  const draft = useFormDraft<Record<string, any>>('receita', {
+    isNew,
+    id: draftKey,
+    isEmpty: (d) => !d.titulo && !d.valor && !d.descricao && !d.observacoes && !d.entidadeId && !d.eventoId,
+  });
   const draftData = isNew ? draft.load() : null;
 
   // Para registos antigos sem entidadeId, tentamos matchar por nome do financiador
@@ -61,7 +67,7 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
   const [duplicados, setDuplicados] = useState<Array<{ id: number; titulo: string; data: string }>>([]);
 
   useEffect(() => {
-    draft.save({ titulo, contaSncId, entidadeId, valor, data, estado, observacoes, eventoId });
+    draft.save({ titulo, contaSncId, entidadeId, valor, data, estado, observacoes, eventoId }, titulo);
   }, [titulo, contaSncId, entidadeId, valor, data, estado, observacoes, eventoId]);
 
   // Deteção de duplicados: mesmo valor + financiador + data próxima.

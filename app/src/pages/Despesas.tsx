@@ -15,6 +15,7 @@ import { useCatalogos } from '@/hooks/useCatalogos';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Fatura } from '@/lib/types';
 import { FaturaFormModal } from '@/components/forms/FaturaFormModal';
+import { NovoComRascunhos } from '@/components/ui/NovoComRascunhos';
 
 export function DespesasPage() {
   const { toast, promise } = useToast();
@@ -30,6 +31,7 @@ export function DespesasPage() {
   const [ano, setAno] = useState(anoAtual);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Fatura | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(null);
   const readonly = role === 'fiscal';
 
   const contasDespesa = useMemo(() => contas.filter(c => c.tipo === 'gasto' || c.tipo === 'ativo'), [contas]);
@@ -77,7 +79,14 @@ export function DespesasPage() {
       <PageHeader
         title="Despesas"
         subtitle={`${filtradas.length} registo(s) · ${fmtEuro(total)} · ${fmtEuro(pendente)} em pendentes`}
-        actions={!readonly && <Button icon={<Plus className="w-4 h-4" />} onClick={() => { setEditing(null); setShowForm(true); }}>Nova despesa</Button>}
+        actions={!readonly && (
+          <NovoComRascunhos
+            type="despesa"
+            label="Nova despesa"
+            onNew={() => { setEditing(null); setDraftId(null); setShowForm(true); }}
+            onResume={(id) => { setEditing(null); setDraftId(id); setShowForm(true); }}
+          />
+        )}
       />
 
       <Card className="mb-5 p-4 flex flex-wrap gap-3 items-center">
@@ -172,7 +181,7 @@ export function DespesasPage() {
                     )}
                     {!readonly && (
                       <>
-                        <button onClick={() => { setEditing(f); setShowForm(true); }}
+                        <button onClick={() => { setEditing(f); setDraftId(null); setShowForm(true); }}
                                 className="p-1.5 text-ink-soft hover:text-brand hover:bg-brand-soft rounded-lg transition-all duration-150 ease-spring active:scale-90" title="Editar">
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -193,6 +202,7 @@ export function DespesasPage() {
       {showForm && (
         <FaturaFormModal
           fatura={editing}
+          draftId={draftId}
           onClose={() => setShowForm(false)}
           onSaved={() => { setShowForm(false); reload(); }}
         />

@@ -15,21 +15,28 @@ import { openProtected } from '@/lib/download';
 import { fmtData } from '@/lib/format';
 import { useToast } from '@/contexts/ToastContext';
 import { useCatalogos } from '@/hooks/useCatalogos';
-import { useFormDraft } from '@/hooks/useFormDraft';
+import { useFormDraft, novoDraftId } from '@/hooks/useFormDraft';
 import type { Fatura } from '@/lib/types';
 
 interface Props {
   fatura: Fatura | null;
+  draftId?: string | null;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
+export function FaturaFormModal({ fatura, draftId, onClose, onSaved }: Props) {
   const { toast, promise } = useToast();
   const { departamentos, entidades, reload: reloadCatalogos } = useCatalogos();
   const [saving, setSaving] = useState(false);
   const isNew = !fatura;
-  const draft = useFormDraft<Record<string, any>>('despesa', isNew);
+  const [draftKey] = useState(() => draftId || (isNew ? novoDraftId() : ''));
+  const draft = useFormDraft<Record<string, any>>('despesa', {
+    isNew,
+    id: draftKey,
+    isEmpty: (d) => !d.titulo && !d.numero && !d.valor && !d.descricao && !d.entidadeId
+      && !(Array.isArray(d.processoRows) && d.processoRows.some((r: any) => r?.eventoId)),
+  });
   const draftData = isNew ? draft.load() : null;
 
   // Para registos antigos sem entidadeId, tentamos matchar por NIF ou nome do fornecedor
@@ -76,7 +83,7 @@ export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
   const [removerComprovativo, setRemoverComprovativo] = useState(false);
 
   useEffect(() => {
-    draft.save({ titulo, tipo, numero, departamento, contaSncId, entidadeId, valor, data, dataVencimento, estado, descricao, processoRows });
+    draft.save({ titulo, tipo, numero, departamento, contaSncId, entidadeId, valor, data, dataVencimento, estado, descricao, processoRows }, titulo);
   }, [titulo, tipo, numero, departamento, contaSncId, entidadeId, valor, data, dataVencimento, estado, descricao, processoRows]);
 
   // Deteção de duplicados: mesmo valor + fornecedor + data próxima.

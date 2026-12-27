@@ -15,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCatalogos } from '@/hooks/useCatalogos';
 import type { Receita } from '@/lib/types';
 import { ReceitaFormModal } from '@/components/forms/ReceitaFormModal';
+import { NovoComRascunhos } from '@/components/ui/NovoComRascunhos';
 
 export function ReceitasPage() {
   const { toast, promise } = useToast();
@@ -29,6 +30,7 @@ export function ReceitasPage() {
   const [ano, setAno] = useState(anoAtual);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Receita | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(null);
   const readonly = role === 'fiscal';
 
   const contasReceita = useMemo(() => contas.filter(c => c.tipo === 'proveito' || c.tipo === 'passivo' || c.tipo === 'capital'), [contas]);
@@ -75,7 +77,14 @@ export function ReceitasPage() {
       <PageHeader
         title="Receitas"
         subtitle={`${filtradas.length} registo(s) · ${fmtEuro(total)} total · ${fmtEuro(recebido)} recebido`}
-        actions={!readonly && <Button icon={<Plus className="w-4 h-4" />} onClick={() => { setEditing(null); setShowForm(true); }}>Nova receita</Button>}
+        actions={!readonly && (
+          <NovoComRascunhos
+            type="receita"
+            label="Nova receita"
+            onNew={() => { setEditing(null); setDraftId(null); setShowForm(true); }}
+            onResume={(id) => { setEditing(null); setDraftId(id); setShowForm(true); }}
+          />
+        )}
       />
 
       <Card className="mb-5 p-4 flex flex-wrap gap-3 items-center">
@@ -151,7 +160,7 @@ export function ReceitasPage() {
                     )}
                     {!readonly && (
                       <>
-                        <button onClick={() => { setEditing(r); setShowForm(true); }}
+                        <button onClick={() => { setEditing(r); setDraftId(null); setShowForm(true); }}
                                 className="p-1.5 text-ink-soft hover:text-brand hover:bg-brand-soft rounded-lg transition-all duration-150 ease-spring active:scale-90" title="Editar">
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -172,6 +181,7 @@ export function ReceitasPage() {
       {showForm && (
         <ReceitaFormModal
           receita={editing}
+          draftId={draftId}
           onClose={() => setShowForm(false)}
           onSaved={() => { setShowForm(false); reload(); }}
         />
