@@ -112,10 +112,28 @@ router.get('/:id/details', async (req, res) => {
 
     // Distribuição orçamental: para onde este processo (origem) afeta orçamento,
     // e por que processos (origens) este é financiado.
-    const distribuicao = evento.alocacoesComoOrigem.map(a => ({ id: a.id, destinoId: a.destinoId, valor: toNum(a.valor), destino: a.destino }));
+    // Para a execução orçamental (Fase 2), juntamos o gasto/receita REAIS de cada destino.
+    const destinoIds = evento.alocacoesComoOrigem.map(a => a.destinoId);
+    const gastoPorDestino: Record<number, number> = {};
+    const receitaPorDestino: Record<number, number> = {};
+    if (destinoIds.length) {
+      const [gastos, recs] = await Promise.all([
+        prisma.faturaEvento.groupBy({ by: ['eventoId'], where: { eventoId: { in: destinoIds } }, _sum: { valor: true } }),
+        prisma.receitaEvento.groupBy({ by: ['eventoId'], where: { eventoId: { in: destinoIds } }, _sum: { valor: true } }),
+      ]);
+      gastos.forEach(g => { gastoPorDestino[g.eventoId] = toNum(g._sum.valor); });
+      recs.forEach(r => { receitaPorDestino[r.eventoId] = toNum(r._sum.valor); });
+    }
+
+    const distribuicao = evento.alocacoesComoOrigem.map(a => ({
+      id: a.id, destinoId: a.destinoId, valor: toNum(a.valor), destino: a.destino,
+      gastoReal: gastoPorDestino[a.destinoId] || 0,
+      receitaReal: receitaPorDestino[a.destinoId] || 0,
+    }));
     const financiadoPor = evento.alocacoesComoDestino.map(a => ({ id: a.id, origemId: a.origemId, valor: toNum(a.valor), origem: a.origem }));
     const totalDistribuido = distribuicao.reduce((s, a) => s + a.valor, 0);
     const totalFinanciado = financiadoPor.reduce((s, a) => s + a.valor, 0);
+    const totalGastoDestinos = distribuicao.reduce((s, a) => s + a.gastoReal, 0);
 
     res.json({
       evento: { ...evento, faturaEventos: undefined, receitaEventos: undefined, alocacoesComoOrigem: undefined, alocacoesComoDestino: undefined },
@@ -123,7 +141,7 @@ router.get('/:id/details', async (req, res) => {
       receitas,
       distribuicao,
       financiadoPor,
-      resumo: { totalDespesas, totalReceitas, saldo: totalReceitas - totalDespesas, totalDistribuido, totalFinanciado },
+      resumo: { totalDespesas, totalReceitas, saldo: totalReceitas - totalDespesas, totalDistribuido, totalFinanciado, totalGastoDestinos },
     });
   } catch (err) {
     res.status(500).json({ error: 'Erro ao obter detalhes do evento' });

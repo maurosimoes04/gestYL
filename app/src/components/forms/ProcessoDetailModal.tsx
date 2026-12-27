@@ -26,9 +26,20 @@ interface Details {
   evento: Processo;
   faturas: Array<Fatura & { valorEvento: number }>;
   receitas: Array<Receita & { valorEvento: number }>;
-  distribuicao: Array<{ id: number; destinoId: number; valor: number; destino: ProcRef }>;
+  distribuicao: Array<{ id: number; destinoId: number; valor: number; destino: ProcRef; gastoReal: number; receitaReal: number }>;
   financiadoPor: Array<{ id: number; origemId: number; valor: number; origem: ProcRef }>;
-  resumo: { totalDespesas: number; totalReceitas: number; saldo: number; totalDistribuido: number; totalFinanciado: number };
+  resumo: { totalDespesas: number; totalReceitas: number; saldo: number; totalDistribuido: number; totalFinanciado: number; totalGastoDestinos: number };
+}
+
+/** Barra de execução orçamental: gasto real vs orçamento (vermelho se exceder). */
+function ExecBar({ gasto, orcamento }: { gasto: number; orcamento: number }) {
+  const pct = orcamento > 0 ? Math.min(100, (gasto / orcamento) * 100) : 0;
+  const over = gasto - orcamento > 0.005;
+  return (
+    <div className="h-1.5 bg-surface-alt rounded-full overflow-hidden">
+      <div className={`h-full ${over ? 'bg-bad' : 'bg-brand'}`} style={{ width: `${pct}%` }} />
+    </div>
+  );
 }
 
 export function ProcessoDetailModal({ processoId, onClose, onEditar, onEliminar }: Props) {
@@ -113,6 +124,17 @@ export function ProcessoDetailModal({ processoId, onClose, onEditar, onEliminar 
                     </span>
                   ))}
                 </div>
+                {data.resumo.totalFinanciado > 0 && (
+                  <div className="mt-3 pt-2 border-t border-brand/15">
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-ink-soft">Execução orçamental (gasto vs. orçamento atribuído)</span>
+                      <span className={`font-mono ${data.resumo.totalDespesas - data.resumo.totalFinanciado > 0.005 ? 'text-bad-ink font-semibold' : 'text-ink'}`}>
+                        {fmtEuro(data.resumo.totalDespesas)} / {fmtEuro(data.resumo.totalFinanciado)}
+                      </span>
+                    </div>
+                    <ExecBar gasto={data.resumo.totalDespesas} orcamento={data.resumo.totalFinanciado} />
+                  </div>
+                )}
               </div>
             )}
 
@@ -140,23 +162,34 @@ export function ProcessoDetailModal({ processoId, onClose, onEditar, onEliminar 
             {data.distribuicao.length > 0 && (
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-sm font-semibold text-brand">Distribuição orçamental ({data.distribuicao.length})</h4>
+                  <h4 className="text-sm font-semibold text-brand">Execução orçamental por atividade ({data.distribuicao.length})</h4>
                   <span className="text-xs text-ink-soft font-mono">
-                    {fmtEuro(data.resumo.totalDistribuido)}
-                    {p.valorAprovado != null && Number(p.valorAprovado) > 0 && <> / {fmtEuro(p.valorAprovado)}</>}
+                    Orç. {fmtEuro(data.resumo.totalDistribuido)} · Gasto {fmtEuro(data.resumo.totalGastoDestinos)}
                   </span>
                 </div>
                 <Table>
-                  <THead><TH>Processo</TH><TH>Tipo</TH><TH>Estado</TH><TH align="right">Valor afetado</TH></THead>
+                  <THead><TH>Atividade</TH><TH align="right">Orçamento</TH><TH align="right">Gasto real</TH><TH>Execução</TH></THead>
                   <TBody>
-                    {data.distribuicao.map(a => (
-                      <TR key={a.id}>
-                        <TD>{a.destino.nome}</TD>
-                        <TD><Badge variant="neutral">{a.destino.tipo}</Badge></TD>
-                        <TD>{a.destino.estado && <Badge variant={estadoVariant(a.destino.estado)}>{a.destino.estado}</Badge>}</TD>
-                        <TD align="right" mono className="font-semibold text-brand">{fmtEuro(a.valor)}</TD>
-                      </TR>
-                    ))}
+                    {data.distribuicao.map(a => {
+                      const pct = a.valor > 0 ? (a.gastoReal / a.valor) * 100 : 0;
+                      const over = a.gastoReal - a.valor > 0.005;
+                      return (
+                        <TR key={a.id}>
+                          <TD>
+                            {a.destino.nome}
+                            <div className="text-xs text-ink-muted">{a.destino.tipo}</div>
+                          </TD>
+                          <TD align="right" mono className="font-semibold text-brand">{fmtEuro(a.valor)}</TD>
+                          <TD align="right" mono className={over ? 'text-bad-ink font-semibold' : ''}>{fmtEuro(a.gastoReal)}</TD>
+                          <TD>
+                            <div className="flex items-center gap-2 min-w-[7rem]">
+                              <div className="flex-1"><ExecBar gasto={a.gastoReal} orcamento={a.valor} /></div>
+                              <span className={`text-xs font-mono shrink-0 ${over ? 'text-bad-ink font-semibold' : 'text-ink-soft'}`}>{Math.round(pct)}%</span>
+                            </div>
+                          </TD>
+                        </TR>
+                      );
+                    })}
                   </TBody>
                 </Table>
               </div>
