@@ -41,20 +41,20 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       'bg-gradient-to-b from-brand to-brand-strong text-white flex flex-col transition-all shrink-0 h-full',
       collapsed ? 'w-16' : 'w-60',
     )}>
-      <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <img
-            src={collapsed ? '/app/yl-mark.png' : '/app/logo-white.png'}
-            alt="Young-Link"
-            className={cn('object-contain shrink-0', collapsed ? 'w-9 h-9 mx-auto' : 'w-32 h-12')}
-          />
-          {!collapsed && <div className="text-[0.68rem] uppercase tracking-wider text-white/50">2026</div>}
-        </div>
+      <div className="px-4 py-4 border-b border-white/10 flex items-center gap-2">
         <button onClick={() => setCollapsed(!collapsed)}
-                className="p-1 rounded hover:bg-white/10 text-white/60 hover:text-white hidden md:block transition-colors"
+                className="p-1 rounded hover:bg-white/10 text-white/60 hover:text-white hidden md:block transition-colors shrink-0"
                 title={collapsed ? 'Expandir' : 'Colapsar'}>
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
         </button>
+        <div className={cn('flex items-center gap-2 min-w-0 flex-1', collapsed ? 'justify-center' : 'justify-end')}>
+          {!collapsed && <div className="text-[0.68rem] uppercase tracking-wider text-white/50">2026</div>}
+          <img
+            src={collapsed ? '/app/yl-mark.png' : '/app/logo-white.png'}
+            alt="Young-Link"
+            className={cn('object-contain shrink-0', collapsed ? 'w-9 h-9' : 'w-44 h-16')}
+          />
+        </div>
       </div>
 
       <nav className="flex-1 overflow-y-auto px-2 py-3 flex flex-col gap-0.5">
