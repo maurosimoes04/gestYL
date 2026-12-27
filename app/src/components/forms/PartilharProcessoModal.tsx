@@ -1,5 +1,5 @@
 import { useState, FormEvent } from 'react';
-import { Modal } from '@/components/ui/Modal';
+import { Modal, ModalCancelButton } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Textarea, Select } from '@/components/ui/Input';
 import { FormField, FormGrid } from '@/components/ui/FormField';
@@ -48,7 +48,7 @@ export function PartilharProcessoModal({ processo, onClose }: Props) {
            footer={result ? (
              <Button onClick={onClose}>Concluir</Button>
            ) : (<>
-             <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+             <ModalCancelButton />
              <Button type="submit" form="partilharForm" loading={saving}>Criar partilha</Button>
            </>)}>
       {result ? (

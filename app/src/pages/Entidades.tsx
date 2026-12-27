@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
-import { Modal } from '@/components/ui/Modal';
+import { Modal, ModalCancelButton } from '@/components/ui/Modal';
 import { Empty } from '@/components/ui/Table';
 import { FormField } from '@/components/ui/FormField';
 import { LoadingBlock } from '@/components/ui/Spinner';
@@ -181,7 +181,7 @@ function DetalheEntidadeModal({ detalhe, onClose, onEditar, onEliminar, readonly
            footer={<>
              {!readonly && <Button variant="ghost" onClick={onEditar}>Editar</Button>}
              {!readonly && <Button variant="danger" onClick={onEliminar}>Eliminar</Button>}
-             <Button variant="ghost" onClick={onClose}>Fechar</Button>
+             <ModalCancelButton>Fechar</ModalCancelButton>
            </>}>
       <div className="bg-surface-page rounded-lg p-4 mb-4 flex flex-wrap gap-6">
         <div>
@@ -244,7 +244,7 @@ function FundirModal({ entidades, onClose, onConfirm }: { entidades: Entidade[];
   return (
     <Modal open onClose={onClose} title="Fundir entidades" size="md"
            footer={<>
-             <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+             <ModalCancelButton />
              <Button variant="danger" onClick={() => onConfirm(destino)}>Fundir e eliminar duplicados</Button>
            </>}>
       <p className="text-sm text-ink mb-4">

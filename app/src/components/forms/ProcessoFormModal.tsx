@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, FormEvent } from 'react';
-import { Modal } from '@/components/ui/Modal';
+import { Modal, ModalCancelButton } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { FormField, FormGrid, FormSection } from '@/components/ui/FormField';
@@ -125,7 +125,7 @@ export function ProcessoFormModal({ processo, prefilledPessoaId, onClose, onSave
     <Modal open onClose={onClose} size="lg"
            title={processo ? 'Editar processo' : 'Novo processo'}
            footer={<>
-             <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+             <ModalCancelButton />
              <Button type="submit" form="processoForm" loading={saving}>Guardar</Button>
            </>}>
       <form id="processoForm" onSubmit={submit}>

@@ -1,5 +1,5 @@
 import { useState, FormEvent } from 'react';
-import { Modal } from '@/components/ui/Modal';
+import { Modal, ModalCancelButton } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { FormField, FormGrid, FormSection } from '@/components/ui/FormField';
@@ -77,7 +77,7 @@ export function EntidadeFormModal({ entidade, onClose, onSaved }: Props) {
     <Modal open onClose={onClose} size="lg"
            title={entidade ? 'Editar entidade' : 'Nova entidade'}
            footer={<>
-             <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+             <ModalCancelButton />
              <Button type="submit" form="entidadeForm" loading={saving}>Guardar</Button>
            </>}>
       <form id="entidadeForm" onSubmit={submit}>

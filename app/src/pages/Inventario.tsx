@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge, estadoVariant, SncBadge } from '@/components/ui/Badge';
 import { Table, THead, TBody, TH, TR, TD, Empty } from '@/components/ui/Table';
 import { LoadingBlock } from '@/components/ui/Spinner';
-import { Modal } from '@/components/ui/Modal';
+import { Modal, ModalCancelButton } from '@/components/ui/Modal';
 import { Select, Input } from '@/components/ui/Input';
 import { apiGet, apiPost } from '@/lib/api';
 import { useToast } from '@/contexts/ToastContext';
@@ -393,7 +393,7 @@ function CapitalizarModal({ candidatos, onClose, onCap }: { candidatos: Candidat
 
   return (
     <Modal open onClose={onClose} title="Capitalizar despesas como ativos fixos" size="lg"
-           footer={<Button variant="ghost" onClick={onClose}>Fechar</Button>}>
+           footer={<ModalCancelButton>Fechar</ModalCancelButton>}>
       <p className="text-sm text-ink-soft mb-2">
         Despesas classificadas em conta SNC 43x (ativos fixos) que ainda não foram transformadas em item de inventário.
       </p>
@@ -446,7 +446,7 @@ function DepreciacoesModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal open onClose={onClose} title="Mapa de depreciações" size="xl"
-           footer={<Button variant="ghost" onClick={onClose}>Fechar</Button>}>
+           footer={<ModalCancelButton>Fechar</ModalCancelButton>}>
       <div className="flex items-center gap-2 mb-4">
         <span className="text-sm text-ink-soft">Ano:</span>
         <Select value={ano} onChange={e => setAno(Number(e.target.value))} className="w-28">

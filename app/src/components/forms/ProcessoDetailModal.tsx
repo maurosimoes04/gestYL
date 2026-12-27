@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '@/components/ui/Modal';
+import { Modal, ModalCancelButton } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { KPI } from '@/components/ui/Card';
 import { Badge, SncBadge, estadoVariant } from '@/components/ui/Badge';
@@ -87,7 +87,7 @@ export function ProcessoDetailModal({ processoId, onClose, onEditar, onEliminar 
         </>
       )}
       <Button variant="ghost" icon={<Download className="w-4 h-4" />} loading={pdfLoading} onClick={baixarPdf}>PDF</Button>
-      <Button variant="ghost" onClick={onClose}>Fechar</Button>
+      <ModalCancelButton>Fechar</ModalCancelButton>
     </>
   );
 

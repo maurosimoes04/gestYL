@@ -1,5 +1,5 @@
 import { useState, FormEvent } from 'react';
-import { Modal } from '@/components/ui/Modal';
+import { Modal, ModalCancelButton } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { FormField, FormGrid, FormSection } from '@/components/ui/FormField';
@@ -56,7 +56,7 @@ export function DocumentoFormModal({ documento, prefilledEntidadeId, onClose, on
   return (
     <Modal open onClose={onClose} title={documento ? 'Editar documento' : 'Novo documento'} size="md"
            footer={<>
-             <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+             <ModalCancelButton />
              <Button type="submit" form="docForm" loading={saving}>Guardar</Button>
            </>}>
       <form id="docForm" onSubmit={submit}>

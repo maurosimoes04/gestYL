@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Input';
 import { FormField, FormGrid } from '@/components/ui/FormField';
-import { Modal } from '@/components/ui/Modal';
+import { Modal, ModalCancelButton } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
 import { Table, THead, TBody, TH, TR, TD, Empty } from '@/components/ui/Table';
 import { LoadingBlock } from '@/components/ui/Spinner';
@@ -229,7 +229,7 @@ function UtilizadorModal({ profile, onClose, onSaved }: { profile: Profile | nul
           </p>
         )}
         <div className="flex justify-end gap-2 pt-2 border-t border-line">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
+          <ModalCancelButton />
           <Button type="submit" loading={saving}>{profile ? 'Guardar' : 'Enviar convite'}</Button>
         </div>
       </form>

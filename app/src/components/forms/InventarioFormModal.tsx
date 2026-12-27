@@ -1,5 +1,5 @@
 import { useState, FormEvent, useMemo } from 'react';
-import { Modal } from '@/components/ui/Modal';
+import { Modal, ModalCancelButton } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { FormField, FormGrid, FormSection } from '@/components/ui/FormField';
@@ -88,7 +88,7 @@ export function InventarioFormModal({ item, onClose, onSaved }: Props) {
   return (
     <Modal open onClose={onClose} size="lg" title={editing ? 'Editar item de inventário' : 'Novo item de inventário'}
            footer={<>
-             <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+             <ModalCancelButton />
              <Button type="submit" form="invForm" loading={saving}>Guardar</Button>
            </>}>
       <form id="invForm" onSubmit={submit}>

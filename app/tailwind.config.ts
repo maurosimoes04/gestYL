@@ -92,12 +92,27 @@ export default {
           '0%': { opacity: '0', transform: 'scale(0.9)' },
           '100%': { opacity: '1', transform: 'scale(1)' },
         },
+        'modal-out': {
+          '0%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+          '100%': { opacity: '0', transform: 'scale(0.96) translateY(8px)' },
+        },
+        'sheet-down': {
+          '0%': { opacity: '1', transform: 'translateY(0)' },
+          '100%': { opacity: '0', transform: 'translateY(24px)' },
+        },
+        'overlay-out': {
+          '0%': { opacity: '1' },
+          '100%': { opacity: '0' },
+        },
       },
       animation: {
         'modal-in': 'modal-in 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
         'sheet-up': 'sheet-up 0.32s cubic-bezier(0.32, 0.72, 0, 1)',
         'overlay-in': 'overlay-in 0.2s ease-out',
         'pop-in': 'pop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1)',
+        'modal-out': 'modal-out 0.2s cubic-bezier(0.32, 0.72, 0, 1) forwards',
+        'sheet-down': 'sheet-down 0.24s cubic-bezier(0.32, 0.72, 0, 1) forwards',
+        'overlay-out': 'overlay-out 0.2s ease-in forwards',
       },
     },
   },

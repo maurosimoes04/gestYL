@@ -1,5 +1,5 @@
 import { useEffect, useState, FormEvent } from 'react';
-import { Modal } from '@/components/ui/Modal';
+import { Modal, ModalCancelButton } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { FormField, FormGrid } from '@/components/ui/FormField';
@@ -85,7 +85,7 @@ export function StockMovimentoModal({ item, defaultTipo = 'consumo', onClose, on
     <Modal open onClose={onClose} size="xl"
            title={`${item.nome} — stock atual: ${item.quantidade}${item.unidade ? ' ' + item.unidade : ''}`}
            footer={<>
-             <Button variant="ghost" onClick={onClose}>Fechar</Button>
+             <ModalCancelButton>Fechar</ModalCancelButton>
              <Button type="submit" form="stockForm" loading={saving}>Registar movimento</Button>
            </>}>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -1,6 +1,6 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { Plus, Trash2, Sparkles, AlertTriangle } from 'lucide-react';
-import { Modal } from '@/components/ui/Modal';
+import { Modal, ModalCancelButton } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { FormField, FormGrid, FormSection } from '@/components/ui/FormField';
@@ -216,7 +216,7 @@ export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
     <Modal open onClose={onClose} size="xl"
            title={fatura ? 'Editar despesa' : 'Nova despesa'}
            footer={<>
-             <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+             <ModalCancelButton />
              <Button type="submit" form="faturaForm" loading={saving}>{saving ? 'A guardar…' : 'Guardar'}</Button>
            </>}>
       <form id="faturaForm" onSubmit={submit}>
