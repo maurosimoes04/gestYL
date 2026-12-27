@@ -1,6 +1,5 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { Plus, Trash2, Sparkles, AlertTriangle } from 'lucide-react';
-import { Spinner } from '@/components/ui/Spinner';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
@@ -110,7 +109,8 @@ export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
       if (extraido?.valor != null && !valor) { setValor(String(extraido.valor)); feitos.push('valor'); }
       if (extraido?.data && (!data || data === hoje)) { setData(String(extraido.data).slice(0, 10)); feitos.push('data'); }
       if (extraido?.numero && !numero) { setNumero(String(extraido.numero)); feitos.push('nº'); }
-      if (extraido?.fornecedor && !titulo) { setTitulo(String(extraido.fornecedor)); feitos.push('título'); }
+      const tituloSugerido = extraido?.descricao || extraido?.fornecedor;
+      if (tituloSugerido && !titulo) { setTitulo(String(tituloSugerido)); feitos.push('título'); }
 
       // Associar a entidade JÁ EXISTENTE por NIF ou nome (não cria novas).
       if (!entidadeId) {
@@ -217,7 +217,7 @@ export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
            title={fatura ? 'Editar despesa' : 'Nova despesa'}
            footer={<>
              <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-             <Button type="submit" form="faturaForm" loading={saving}>Guardar</Button>
+             <Button type="submit" form="faturaForm" loading={saving}>{saving ? 'A guardar…' : 'Guardar'}</Button>
            </>}>
       <form id="faturaForm" onSubmit={submit}>
         {duplicados.length > 0 && (
@@ -242,35 +242,34 @@ export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
                 <span>Anexa o documento e a <strong>IA preenche sozinha</strong> o valor, data, nº, fornecedor e conta SNC. Confirma antes de guardar.</span>
               </div>
 
-              <DocumentPreview
-                file={anexo}
-                current={fatura?.anexo?.originalName && !removerAnexo && !anexo ? {
-                  name: fatura.anexo.originalName,
-                  onOpen: () => promise(openProtected(`/faturas/${fatura.id}/anexo`), {
-                    loading: 'A abrir documento…',
-                    success: 'Documento aberto numa nova aba',
-                    error: (e) => e?.message || 'Não foi possível abrir',
-                  }),
-                } : null}
-                className="mb-3"
-              />
-
-              {extraindo && (
-                <div className="mb-2 flex items-center gap-2 text-xs text-brand">
-                  <Spinner className="w-3.5 h-3.5" /> A ler o documento com IA…
-                </div>
-              )}
-              {!extraindo && iaPreenchido.length > 0 && (
-                <div className="mb-2 flex items-start gap-2 text-xs text-good">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Preenchido pela IA: {iaPreenchido.join(', ')}. Confirma os valores.
-                </div>
-              )}
-
               <FileDropzone
                 value={anexo}
                 onChange={(f) => { setAnexo(f); if (f) lerDocumento(f); }}
                 hint="Fatura/recibo · PDF, JPG ou PNG · até 10 MB"
               />
+
+              {(anexo || (fatura?.anexo?.originalName && !removerAnexo)) && (
+                <DocumentPreview
+                  file={anexo}
+                  loading={extraindo}
+                  loadingLabel="A ler documento com IA…"
+                  current={fatura?.anexo?.originalName && !removerAnexo && !anexo ? {
+                    name: fatura.anexo.originalName,
+                    onOpen: () => promise(openProtected(`/faturas/${fatura.id}/anexo`), {
+                      loading: 'A abrir documento…',
+                      success: 'Documento aberto numa nova aba',
+                      error: (e) => e?.message || 'Não foi possível abrir',
+                    }),
+                  } : null}
+                  className="mt-3"
+                />
+              )}
+
+              {!extraindo && iaPreenchido.length > 0 && (
+                <div className="mt-2 flex items-start gap-2 text-xs text-good">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Preenchido pela IA: {iaPreenchido.join(', ')}. Confirma os valores.
+                </div>
+              )}
               {fatura?.anexo && !removerAnexo && !anexo && (
                 <button type="button" onClick={() => setRemoverAnexo(true)}
                         className="text-xs text-bad-ink hover:underline mt-1.5">

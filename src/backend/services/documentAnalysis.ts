@@ -10,6 +10,8 @@ interface CamposExtraidos {
   nif: string | null;
   numero: string | null;
   fornecedor: string | null;
+  /** Descrição curta do serviço/produtos (para usar como título do registo). */
+  descricao: string | null;
 }
 
 export const MAX_TENTATIVAS = 3;
@@ -22,6 +24,7 @@ const GEMINI_RESPONSE_SCHEMA = {
     nif: { type: 'STRING', nullable: true },
     numero: { type: 'STRING', nullable: true },
     fornecedor: { type: 'STRING', nullable: true },
+    descricao: { type: 'STRING', nullable: true, description: 'descrição curta do serviço/produtos faturados (3 a 8 palavras)' },
   },
 };
 
@@ -109,7 +112,7 @@ export async function extrairCamposDocumento(buffer: Buffer, mimeType: string): 
   try {
     const { text, provider } = await aiGenerate(
       {
-        prompt: 'Extrai os seguintes campos deste documento (fatura ou recibo): valor total (número), data (YYYY-MM-DD), NIF do fornecedor/emissor, número do documento, e nome do fornecedor/emissor. Se algum campo não existir, devolve null. Responde APENAS JSON válido com os campos: valor, data, nif, numero, fornecedor.',
+        prompt: 'Extrai os seguintes campos deste documento (fatura ou recibo): valor total (número), data (YYYY-MM-DD), NIF do fornecedor/emissor, número do documento, nome do fornecedor/emissor, e uma descrição curta (3 a 8 palavras) do serviço prestado ou do tipo de produtos faturados — NÃO o nome do fornecedor (ex.: "Material de escritório", "Aluguer de som e luz", "Honorários de formação", "Catering do evento"). Se algum campo não existir, devolve null. Responde APENAS JSON válido com os campos: valor, data, nif, numero, fornecedor, descricao.',
         fileBase64: buffer.toString('base64'),
         mimeType,
       },

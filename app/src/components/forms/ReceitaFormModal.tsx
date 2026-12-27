@@ -9,7 +9,6 @@ import { EntidadeSelect } from '@/components/ui/EntidadeSelect';
 import { ProcessoSelect } from '@/components/ui/ProcessoSelect';
 import { FileDropzone } from '@/components/ui/FileDropzone';
 import { DocumentPreview } from '@/components/ui/DocumentPreview';
-import { Spinner } from '@/components/ui/Spinner';
 import { Sparkles, AlertTriangle } from 'lucide-react';
 import { apiGet, apiPost, apiPut } from '@/lib/api';
 import { fmtData } from '@/lib/format';
@@ -94,7 +93,8 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
 
       if (extraido?.valor != null && !valor) { setValor(String(extraido.valor)); feitos.push('valor'); }
       if (extraido?.data && (!data || data === hoje)) { setData(String(extraido.data).slice(0, 10)); feitos.push('data'); }
-      if (extraido?.fornecedor && !titulo) { setTitulo(String(extraido.fornecedor)); feitos.push('título'); }
+      const tituloSugerido = extraido?.descricao || extraido?.fornecedor;
+      if (tituloSugerido && !titulo) { setTitulo(String(tituloSugerido)); feitos.push('título'); }
 
       // Associar a entidade JÁ EXISTENTE por NIF ou nome (não cria novas).
       if (!entidadeId) {
@@ -198,7 +198,7 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
            title={receita ? 'Editar receita' : 'Nova receita'}
            footer={<>
              <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-             <Button type="submit" form="receitaForm" loading={saving}>Guardar</Button>
+             <Button type="submit" form="receitaForm" loading={saving}>{saving ? 'A guardar…' : 'Guardar'}</Button>
            </>}>
       <form id="receitaForm" onSubmit={submit}>
         {duplicados.length > 0 && (
@@ -223,35 +223,34 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
                 <span>Anexa o documento e a <strong>IA preenche sozinha</strong> o valor, data, financiador e conta SNC. Confirma antes de guardar.</span>
               </div>
 
-              <DocumentPreview
-                file={anexo}
-                current={receita?.anexo?.originalName && !removerAnexo && !anexo ? {
-                  name: receita.anexo.originalName,
-                  onOpen: () => promise(openProtected(`/receitas/${receita.id}/anexo`), {
-                    loading: 'A abrir anexo…',
-                    success: 'Anexo aberto numa nova aba',
-                    error: (e) => e?.message || 'Não foi possível abrir',
-                  }),
-                } : null}
-                className="mb-3"
-              />
-
-              {extraindo && (
-                <div className="mb-2 flex items-center gap-2 text-xs text-brand">
-                  <Spinner className="w-3.5 h-3.5" /> A ler o documento com IA…
-                </div>
-              )}
-              {!extraindo && iaPreenchido.length > 0 && (
-                <div className="mb-2 flex items-start gap-2 text-xs text-good">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Preenchido pela IA: {iaPreenchido.join(', ')}. Confirma os valores.
-                </div>
-              )}
-
               <FileDropzone
                 value={anexo}
                 onChange={(f) => { setAnexo(f); if (f) lerDocumento(f); }}
                 hint="Recibo/comprovativo · PDF, JPG ou PNG · até 10 MB"
               />
+
+              {(anexo || (receita?.anexo?.originalName && !removerAnexo)) && (
+                <DocumentPreview
+                  file={anexo}
+                  loading={extraindo}
+                  loadingLabel="A ler documento com IA…"
+                  current={receita?.anexo?.originalName && !removerAnexo && !anexo ? {
+                    name: receita.anexo.originalName,
+                    onOpen: () => promise(openProtected(`/receitas/${receita.id}/anexo`), {
+                      loading: 'A abrir anexo…',
+                      success: 'Anexo aberto numa nova aba',
+                      error: (e) => e?.message || 'Não foi possível abrir',
+                    }),
+                  } : null}
+                  className="mt-3"
+                />
+              )}
+
+              {!extraindo && iaPreenchido.length > 0 && (
+                <div className="mt-2 flex items-start gap-2 text-xs text-good">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Preenchido pela IA: {iaPreenchido.join(', ')}. Confirma os valores.
+                </div>
+              )}
               {receita?.anexo && !removerAnexo && !anexo && (
                 <button type="button" onClick={() => setRemoverAnexo(true)}
                         className="text-xs text-bad-ink hover:underline mt-1.5">
