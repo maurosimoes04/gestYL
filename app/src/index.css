@@ -15,10 +15,20 @@
   h1, h2, h3 {
     @apply font-display tracking-tight;
   }
-  * { scrollbar-width: thin; scrollbar-color: #d1d5db transparent; }
-  *::-webkit-scrollbar { width: 10px; height: 10px; }
-  *::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 999px; }
-  *::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+  * { scrollbar-width: thin; scrollbar-color: rgba(100,116,139,.35) transparent; }
+  *::-webkit-scrollbar { width: 8px; height: 8px; }
+  *::-webkit-scrollbar-thumb { background: rgba(100,116,139,.28); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+  *::-webkit-scrollbar-thumb:hover { background: rgba(100,116,139,.5); background-clip: padding-box; }
+
+  /* Acessibilidade: desliga animações/transições para quem prefere menos movimento */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @layer components {
