@@ -103,7 +103,7 @@ export function RelatorioIAModal({ open, onClose }: Props) {
 
   const title = (
     <div className="flex items-center gap-2">
-      <div className="w-8 h-8 rounded-md bg-gradient-to-br from-brand to-purple-600 text-white grid place-items-center">
+      <div className="w-8 h-8 rounded-md bg-gradient-to-br from-brand to-brand-hover text-white grid place-items-center">
         <Sparkles className="w-4 h-4" />
       </div>
       <span>Relatório e Contas (IA)</span>

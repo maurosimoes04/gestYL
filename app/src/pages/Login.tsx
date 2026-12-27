@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { FormField } from '@/components/ui/FormField';
 import { useToast } from '@/contexts/ToastContext';
+import { ylWatermarkStyle } from '@/lib/ylWatermark';
 
 export function LoginPage() {
   const { signIn } = useAuth();
@@ -28,8 +29,9 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-soft via-surface-page to-purple-50 p-4">
-      <div className="w-full max-w-sm">
+    <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-soft via-surface-page to-accent-soft p-4 overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={ylWatermarkStyle(0.05)} />
+      <div className="relative w-full max-w-sm">
         <div className="flex flex-col items-center gap-3 mb-8">
           <img src="/app/logo-original.png" alt="Young-Link" className="w-72 h-36 object-contain" />
           <div className="text-center">

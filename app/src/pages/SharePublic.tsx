@@ -9,6 +9,7 @@ import { Table, THead, TH, TBody, TR, TD } from '@/components/ui/Table';
 import { Spinner } from '@/components/ui/Spinner';
 import { fmtEuro, fmtData } from '@/lib/format';
 import { Lock, Download, FileText, ShieldAlert, ExternalLink } from 'lucide-react';
+import { ylWatermarkStyle } from '@/lib/ylWatermark';
 
 type ShareReceita = {
   id: number;
@@ -335,8 +336,9 @@ function renderAnexo(link?: string | null) {
 
 function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-soft via-surface-page to-purple-50 p-4">
-      <div className="w-full max-w-sm">
+    <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-soft via-surface-page to-accent-soft p-4 overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={ylWatermarkStyle(0.05)} />
+      <div className="relative w-full max-w-sm">
         <div className="flex flex-col items-center gap-3 mb-6">
           <img src="/app/logo-original.png" alt="Young-Link" className="w-56 h-28 object-contain" />
         </div>

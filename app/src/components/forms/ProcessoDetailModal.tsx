@@ -131,7 +131,7 @@ export function ProcessoDetailModal({ processoId, onClose, onEditar, onEliminar 
                   <span className="font-mono">{fmtEuro(data.resumo.totalReceitas)} / {fmtEuro(p.valorAprovado)}</span>
                 </div>
                 <div className="h-2 bg-surface-alt rounded-full overflow-hidden">
-                  <div className="h-full bg-gradient-to-r from-brand to-purple-600" style={{ width: `${Math.min(100, (data.resumo.totalReceitas / Number(p.valorAprovado)) * 100)}%` }} />
+                  <div className="h-full bg-gradient-to-r from-brand to-brand-hover" style={{ width: `${Math.min(100, (data.resumo.totalReceitas / Number(p.valorAprovado)) * 100)}%` }} />
                 </div>
               </div>
             )}

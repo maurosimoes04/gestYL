@@ -3,6 +3,7 @@ import { Sidebar } from './Sidebar';
 import { useState } from 'react';
 import { Menu } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { ylWatermarkStyle } from '@/lib/ylWatermark';
 
 export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -24,10 +25,7 @@ export function AppLayout() {
           <button onClick={() => setSidebarOpen(true)} className="p-2 -m-2 text-ink-soft">
             <Menu className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-md bg-gradient-to-br from-brand to-purple-600 text-white font-bold grid place-items-center text-xs">YL</div>
-            <span className="font-semibold text-sm">Gestor</span>
-          </div>
+          <img src="/app/logo-original.png" alt="Young-Link" className="h-7 w-auto object-contain" />
           <div className="w-9" />
         </header>
 
@@ -37,7 +35,7 @@ export function AppLayout() {
           </div>
         )}
 
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto" style={ylWatermarkStyle()}>
           <div className="max-w-[1400px] mx-auto px-4 md:px-8 py-6 md:py-8">
             <Outlet />
           </div>

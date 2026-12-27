@@ -70,7 +70,7 @@ export function ResumoPage() {
                 ativo: 'Ativos',
                 passivo: soDiferidos ? 'Subsídios diferidos' : 'Passivos',
               };
-              const tipoColor: Record<string, string> = { proveito: 'text-good', gasto: 'text-bad', ativo: 'text-info-ink', passivo: 'text-purple-700' };
+              const tipoColor: Record<string, string> = { proveito: 'text-good', gasto: 'text-bad', ativo: 'text-info-ink', passivo: 'text-accent-ink' };
               return (
                 <Card key={tipo}>
                   <h3 className={`text-sm font-semibold uppercase tracking-wider mb-4 ${tipoColor[tipo]}`}>{tipoLabel[tipo]}</h3>

@@ -90,7 +90,7 @@ export function RelatoriosPage() {
 function ReportCard({ icon, title, description, purple, children }: { icon: React.ReactNode; title: string; description: string; purple?: boolean; children?: React.ReactNode }) {
   return (
     <Card className="flex flex-col gap-3 h-full">
-      <div className={`w-11 h-11 rounded-lg grid place-items-center ${purple ? 'bg-gradient-to-br from-brand to-purple-600 text-white' : 'bg-brand-soft text-brand'}`}>
+      <div className={`w-11 h-11 rounded-lg grid place-items-center ${purple ? 'bg-gradient-to-br from-brand to-brand-hover text-white' : 'bg-brand-soft text-brand'}`}>
         {icon}
       </div>
       <div>
