@@ -1,14 +1,19 @@
-// Marca d'água com o monograma "YL" (navy, muito subtil, rodado) para fundos.
-// Usada como background-image tileada; a cor é o navy da marca (#1e3a8a).
-const tile = (opacity: number) =>
-  encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><text x='22' y='108' transform='rotate(-8 90 90)' font-family='Georgia, "Times New Roman", serif' font-style='italic' font-weight='700' font-size='60' fill='#1e3a8a' fill-opacity='${opacity}'>YL</text></svg>`,
-  );
+// Marca d'água com o monograma "YL" oficial (app/public/yl-mark.png).
+// O PNG é branco; recolorimo-lo para o navy da marca via máscara CSS (usa o canal
+// alfa do PNG). IMPORTANTE: aplicar sempre numa camada PRÓPRIA (um overlay absoluto
+// sem filhos) — a máscara também recortaria o conteúdo do elemento onde é aplicada.
+const MARK = '/app/yl-mark.png';
+const BRAND_NAVY = '30, 58, 138'; // #1e3a8a
 
-/** Estilo de fundo com a marca YL tileada. `opacity` controla a subtileza (0.04 por omissão). */
-export function ylWatermarkStyle(opacity = 0.04): React.CSSProperties {
+/** Estilo de marca d'água YL (navy, tileada). `opacity` controla a subtileza; `tilePx` a densidade. */
+export function ylWatermarkStyle(opacity = 0.05, tilePx = 150): React.CSSProperties {
   return {
-    backgroundImage: `url("data:image/svg+xml,${tile(opacity)}")`,
-    backgroundRepeat: 'repeat',
+    backgroundColor: `rgba(${BRAND_NAVY}, ${opacity})`,
+    WebkitMaskImage: `url("${MARK}")`,
+    maskImage: `url("${MARK}")`,
+    WebkitMaskRepeat: 'repeat',
+    maskRepeat: 'repeat',
+    WebkitMaskSize: `${tilePx}px`,
+    maskSize: `${tilePx}px`,
   };
 }
