@@ -185,6 +185,36 @@ router.post('/backfill-antigas', async (_req, res) => {
   }
 });
 
+// GET /faturas/duplicados — deteção de possíveis duplicados (mesmo valor + fornecedor
+// + data próxima). Tem de estar ANTES de /:id para não ser capturado por este.
+router.get('/duplicados', async (req, res) => {
+  try {
+    const valor = Number(req.query.valor);
+    const dataStr = req.query.data ? String(req.query.data) : '';
+    if (!valor || !dataStr) return res.json({ duplicados: [] });
+    const data = new Date(dataStr);
+    const dia = 24 * 60 * 60 * 1000;
+    const entidadeId = req.query.entidadeId ? Number(req.query.entidadeId) : null;
+    const excludeId = req.query.excludeId ? Number(req.query.excludeId) : null;
+    const where: any = {
+      valor,
+      data: { gte: new Date(data.getTime() - 5 * dia), lte: new Date(data.getTime() + 5 * dia) },
+    };
+    if (entidadeId) where.entidadeId = entidadeId;
+    if (excludeId) where.id = { not: excludeId };
+    const duplicados = await prisma.fatura.findMany({
+      where,
+      select: { id: true, titulo: true, valor: true, data: true, numero: true, fornecedor: true, entidade: { select: { nome: true } } },
+      orderBy: { data: 'desc' },
+      take: 5,
+    });
+    res.json({ duplicados });
+  } catch (err: any) {
+    console.error('Erro ao detetar duplicados (fatura):', err.message || err);
+    res.json({ duplicados: [] });
+  }
+});
+
 // GET /faturas/:id
 router.get('/:id', async (req, res) => {
   try {

@@ -9,8 +9,9 @@ import { EntidadeSelect } from '@/components/ui/EntidadeSelect';
 import { ProcessoSelect } from '@/components/ui/ProcessoSelect';
 import { FileDropzone } from '@/components/ui/FileDropzone';
 import { Spinner } from '@/components/ui/Spinner';
-import { Sparkles } from 'lucide-react';
-import { apiPost, apiPut } from '@/lib/api';
+import { Sparkles, AlertTriangle } from 'lucide-react';
+import { apiGet, apiPost, apiPut } from '@/lib/api';
+import { fmtData } from '@/lib/format';
 import { openProtected } from '@/lib/download';
 import { useToast } from '@/contexts/ToastContext';
 import { useCatalogos } from '@/hooks/useCatalogos';
@@ -25,7 +26,7 @@ interface Props {
 
 export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
   const { toast, promise } = useToast();
-  const { contas, entidades } = useCatalogos();
+  const { contas, entidades, reload: reloadCatalogos } = useCatalogos();
   const [saving, setSaving] = useState(false);
   const isNew = !receita;
   const draft = useFormDraft<Record<string, any>>('receita', isNew);
@@ -55,10 +56,28 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
   const [removerAnexo, setRemoverAnexo] = useState(false);
   const [extraindo, setExtraindo] = useState(false);
   const [iaPreenchido, setIaPreenchido] = useState<string[]>([]);
+  const [entidadeNova, setEntidadeNova] = useState<{ nome: string; nif: string | null } | null>(null);
+  const [criandoEntidade, setCriandoEntidade] = useState(false);
+  const [duplicados, setDuplicados] = useState<Array<{ id: number; titulo: string; data: string }>>([]);
 
   useEffect(() => {
     draft.save({ titulo, contaSncId, entidadeId, valor, data, estado, observacoes, eventoId });
   }, [titulo, contaSncId, entidadeId, valor, data, estado, observacoes, eventoId]);
+
+  // Deteção de duplicados: mesmo valor + financiador + data próxima.
+  useEffect(() => {
+    if (!valor || !data || !entidadeId) { setDuplicados([]); return; }
+    const t = setTimeout(async () => {
+      try {
+        const r = await apiGet<{ duplicados: any[] }>('/receitas/duplicados', {
+          valor: String(parseFloat(valor)), data, entidadeId: String(entidadeId),
+          ...(receita ? { excludeId: String(receita.id) } : {}),
+        });
+        setDuplicados(r.duplicados || []);
+      } catch { setDuplicados([]); }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [valor, data, entidadeId]);
 
   // Autocomplete: lê o documento anexado e pré-preenche os campos ainda vazios.
   async function lerDocumento(file: File) {
@@ -86,6 +105,10 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
           match = entidades.find(e => { const en = e.nome.trim().toLowerCase(); return en.includes(n) || n.includes(en); });
         }
         if (match) { setEntidadeId(match.id); entidadeNome = match.nome; feitos.push('financiador'); }
+        else if (extraido?.fornecedor) {
+          // Entidade automática: não existe → propor criar.
+          setEntidadeNova({ nome: String(extraido.fornecedor), nif: extraido?.nif ? String(extraido.nif) : null });
+        }
       }
 
       // Sugerir conta SNC (se ainda não escolhida), com base no que foi lido.
@@ -108,6 +131,25 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
     } catch (e: any) {
       toast(e.message || 'Não foi possível ler o documento', 'error');
     } finally { setExtraindo(false); }
+  }
+
+  // Entidade automática: cria a entidade sugerida pela IA e associa-a.
+  async function criarEntidade() {
+    if (!entidadeNova) return;
+    setCriandoEntidade(true);
+    try {
+      const criada = await apiPost<any>('/entidades', {
+        nome: entidadeNova.nome,
+        nif: entidadeNova.nif || undefined,
+        tipos: ['financiador'],
+      });
+      await reloadCatalogos();
+      setEntidadeId(criada.id);
+      setEntidadeNova(null);
+      toast(`Entidade «${criada.nome}» criada e associada`, 'success');
+    } catch (e: any) {
+      toast(e.message || 'Erro ao criar entidade', 'error');
+    } finally { setCriandoEntidade(false); }
   }
 
   async function submit(e: FormEvent) {
@@ -158,6 +200,18 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
              <Button type="submit" form="receitaForm" loading={saving}>Guardar</Button>
            </>}>
       <form id="receitaForm" onSubmit={submit}>
+        {duplicados.length > 0 && (
+          <div className="mb-4 flex items-start gap-2 rounded-md bg-warn-soft text-warn-ink px-3 py-2.5 text-sm">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              <strong>Possível duplicado.</strong>{' '}
+              {duplicados.length === 1
+                ? <>Já existe a receita #{duplicados[0].id} «{duplicados[0].titulo}» ({fmtData(duplicados[0].data)}) com o mesmo valor e financiador em data próxima.</>
+                : <>Já existem {duplicados.length} receitas com o mesmo valor e financiador em datas próximas (#{duplicados.map(d => d.id).join(', #')}).</>}
+              {' '}Confirma antes de guardar.
+            </span>
+          </div>
+        )}
         <FormSection title="Identificação">
           <FormField label="Título" required>
             <Input value={titulo} onChange={e => setTitulo(e.target.value)} required placeholder="Descrição da receita" />
@@ -179,6 +233,16 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
             </FormField>
             <FormField label="Entidade (financiador)" required>
               <EntidadeSelect value={entidadeId} onChange={setEntidadeId} tipo="financiador" placeholder="IPDJ, Câmara, Junta…" />
+              {entidadeNova && !entidadeId && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-brand-soft text-brand-strong px-2.5 py-1.5 text-xs">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>«{entidadeNova.nome}»{entidadeNova.nif ? ` (NIF ${entidadeNova.nif})` : ''} ainda não está registado.</span>
+                  <button type="button" onClick={criarEntidade} disabled={criandoEntidade}
+                          className="font-semibold underline hover:text-brand disabled:opacity-60">
+                    {criandoEntidade ? 'A criar…' : 'Criar entidade'}
+                  </button>
+                </div>
+              )}
             </FormField>
             <FormField label="Processo" hint="Evento, projeto, investimento ou subsídio a que esta receita pertence (opcional).">
               <ProcessoSelect value={eventoId} onChange={setEventoId} incluirFechados={!!eventoId} />

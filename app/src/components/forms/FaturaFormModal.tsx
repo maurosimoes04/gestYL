@@ -1,5 +1,5 @@
 import { useState, useEffect, FormEvent } from 'react';
-import { Plus, Trash2, Sparkles } from 'lucide-react';
+import { Plus, Trash2, Sparkles, AlertTriangle } from 'lucide-react';
 import { Spinner } from '@/components/ui/Spinner';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -10,8 +10,9 @@ import { SugestaoSncButton } from '@/components/ui/SugestaoSncButton';
 import { EntidadeSelect } from '@/components/ui/EntidadeSelect';
 import { ProcessoSelect } from '@/components/ui/ProcessoSelect';
 import { FileDropzone } from '@/components/ui/FileDropzone';
-import { apiPost, apiPut } from '@/lib/api';
+import { apiGet, apiPost, apiPut } from '@/lib/api';
 import { openProtected } from '@/lib/download';
+import { fmtData } from '@/lib/format';
 import { useToast } from '@/contexts/ToastContext';
 import { useCatalogos } from '@/hooks/useCatalogos';
 import { useFormDraft } from '@/hooks/useFormDraft';
@@ -25,7 +26,7 @@ interface Props {
 
 export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
   const { toast, promise } = useToast();
-  const { departamentos, entidades } = useCatalogos();
+  const { departamentos, entidades, reload: reloadCatalogos } = useCatalogos();
   const [saving, setSaving] = useState(false);
   const isNew = !fatura;
   const draft = useFormDraft<Record<string, any>>('despesa', isNew);
@@ -68,12 +69,30 @@ export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
   const [removerAnexo, setRemoverAnexo] = useState(false);
   const [extraindo, setExtraindo] = useState(false);
   const [iaPreenchido, setIaPreenchido] = useState<string[]>([]);
+  const [entidadeNova, setEntidadeNova] = useState<{ nome: string; nif: string | null } | null>(null);
+  const [criandoEntidade, setCriandoEntidade] = useState(false);
+  const [duplicados, setDuplicados] = useState<Array<{ id: number; titulo: string; data: string; numero?: string | null }>>([]);
   const [comprovativo, setComprovativo] = useState<File | null>(null);
   const [removerComprovativo, setRemoverComprovativo] = useState(false);
 
   useEffect(() => {
     draft.save({ titulo, tipo, numero, departamento, contaSncId, entidadeId, valor, data, dataVencimento, estado, descricao, processoRows });
   }, [titulo, tipo, numero, departamento, contaSncId, entidadeId, valor, data, dataVencimento, estado, descricao, processoRows]);
+
+  // Deteção de duplicados: mesmo valor + fornecedor + data próxima.
+  useEffect(() => {
+    if (!valor || !data || !entidadeId) { setDuplicados([]); return; }
+    const t = setTimeout(async () => {
+      try {
+        const r = await apiGet<{ duplicados: any[] }>('/faturas/duplicados', {
+          valor: String(parseFloat(valor)), data, entidadeId: String(entidadeId),
+          ...(fatura ? { excludeId: String(fatura.id) } : {}),
+        });
+        setDuplicados(r.duplicados || []);
+      } catch { setDuplicados([]); }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [valor, data, entidadeId]);
 
   // Autocomplete: lê o documento anexado e pré-preenche os campos ainda vazios.
   async function lerDocumento(file: File) {
@@ -102,6 +121,10 @@ export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
           match = entidades.find(e => { const en = e.nome.trim().toLowerCase(); return en.includes(n) || n.includes(en); });
         }
         if (match) { setEntidadeId(match.id); entidadeNome = match.nome; feitos.push('fornecedor'); }
+        else if (extraido?.fornecedor) {
+          // Entidade automática: não existe → propor criar.
+          setEntidadeNova({ nome: String(extraido.fornecedor), nif: extraido?.nif ? String(extraido.nif) : null });
+        }
       }
 
       // Sugerir conta SNC (se ainda não escolhida), com base no que foi lido.
@@ -126,6 +149,25 @@ export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
     } catch (e: any) {
       toast(e.message || 'Não foi possível ler o documento', 'error');
     } finally { setExtraindo(false); }
+  }
+
+  // Entidade automática: cria a entidade sugerida pela IA e associa-a.
+  async function criarEntidade() {
+    if (!entidadeNova) return;
+    setCriandoEntidade(true);
+    try {
+      const criada = await apiPost<any>('/entidades', {
+        nome: entidadeNova.nome,
+        nif: entidadeNova.nif || undefined,
+        tipos: ['fornecedor'],
+      });
+      await reloadCatalogos();
+      setEntidadeId(criada.id);
+      setEntidadeNova(null);
+      toast(`Entidade «${criada.nome}» criada e associada`, 'success');
+    } catch (e: any) {
+      toast(e.message || 'Erro ao criar entidade', 'error');
+    } finally { setCriandoEntidade(false); }
   }
 
   async function submit(e: FormEvent) {
@@ -177,6 +219,18 @@ export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
              <Button type="submit" form="faturaForm" loading={saving}>Guardar</Button>
            </>}>
       <form id="faturaForm" onSubmit={submit} className="space-y-0">
+        {duplicados.length > 0 && (
+          <div className="mb-4 flex items-start gap-2 rounded-md bg-warn-soft text-warn-ink px-3 py-2.5 text-sm">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              <strong>Possível duplicado.</strong>{' '}
+              {duplicados.length === 1
+                ? <>Já existe a despesa #{duplicados[0].id} «{duplicados[0].titulo}» ({fmtData(duplicados[0].data)}{duplicados[0].numero ? `, nº ${duplicados[0].numero}` : ''}) com o mesmo valor e fornecedor em data próxima.</>
+                : <>Já existem {duplicados.length} despesas com o mesmo valor e fornecedor em datas próximas (#{duplicados.map(d => d.id).join(', #')}).</>}
+              {' '}Confirma antes de guardar.
+            </span>
+          </div>
+        )}
         <FormSection title="Documento">
           <FormGrid>
             <FormField label="Título" required className="md:col-span-2">
@@ -204,6 +258,16 @@ export function FaturaFormModal({ fatura, onClose, onSaved }: Props) {
             </FormField>
             <FormField label="Entidade (fornecedor)" required>
               <EntidadeSelect value={entidadeId} onChange={setEntidadeId} tipo="fornecedor" />
+              {entidadeNova && !entidadeId && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-brand-soft text-brand-strong px-2.5 py-1.5 text-xs">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>«{entidadeNova.nome}»{entidadeNova.nif ? ` (NIF ${entidadeNova.nif})` : ''} ainda não está registado.</span>
+                  <button type="button" onClick={criarEntidade} disabled={criandoEntidade}
+                          className="font-semibold underline hover:text-brand disabled:opacity-60">
+                    {criandoEntidade ? 'A criar…' : 'Criar entidade'}
+                  </button>
+                </div>
+              )}
             </FormField>
             <FormField label="Departamento" required>
               <Select value={departamento} onChange={e => setDepartamento(e.target.value)} required>
