@@ -35,7 +35,7 @@ router.get('/', async (req, res) => {
     const receitas = await prisma.receita.findMany({
       where,
       orderBy: { data: 'desc' },
-      include: { receitaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } } },
+      include: { receitaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } }, movimento: { select: { conta: true } } },
     });
     res.json(receitas);
   } catch (err) {
@@ -100,7 +100,7 @@ router.post('/', upload.single('anexo'), async (req, res) => {
           },
         }),
       },
-      include: { receitaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } } },
+      include: { receitaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } }, movimento: { select: { conta: true } } },
     });
     await syncMovimentoParaReceita(receita, req.body.conta);
     if (req.file) {
@@ -194,7 +194,7 @@ router.post('/:id/analisar', async (req, res) => {
 
     const atualizada = await prisma.receita.findUnique({
       where: { id },
-      include: { receitaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } } },
+      include: { receitaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } }, movimento: { select: { conta: true } } },
     });
     res.json(atualizada);
   } catch (error: any) {
@@ -330,7 +330,7 @@ router.put('/:id', upload.single('anexo'), async (req, res) => {
     const updated = await prisma.receita.update({
       where: { id },
       data: payload,
-      include: { receitaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } } },
+      include: { receitaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } }, movimento: { select: { conta: true } } },
     });
     await syncMovimentoParaReceita(updated, req.body.conta);
     if (req.file) {

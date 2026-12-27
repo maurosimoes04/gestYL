@@ -65,6 +65,7 @@ export function FaturaFormModal({ fatura, draftId, onClose, onSaved }: Props) {
   const [data, setData] = useState(draftData?.data || (fatura?.data ? String(fatura.data).slice(0, 10) : new Date().toISOString().slice(0, 10)));
   const [dataVencimento, setDataVencimento] = useState(draftData?.dataVencimento || (fatura?.dataVencimento ? String(fatura.dataVencimento).slice(0, 10) : ''));
   const [estado, setEstado] = useState(draftData?.estado || fatura?.estado || 'Pendente');
+  const [conta, setConta] = useState<string>(draftData?.conta || fatura?.movimento?.conta || 'Banco');
   const [descricao, setDescricao] = useState(draftData?.descricao || fatura?.descricao || '');
   const [processoRows, setProcessoRows] = useState<{ eventoId: number | null; valor: string }[]>(() => {
     if (draftData?.processoRows) return draftData.processoRows as any[];
@@ -83,8 +84,8 @@ export function FaturaFormModal({ fatura, draftId, onClose, onSaved }: Props) {
   const [removerComprovativo, setRemoverComprovativo] = useState(false);
 
   useEffect(() => {
-    draft.save({ titulo, tipo, numero, departamento, contaSncId, entidadeId, valor, data, dataVencimento, estado, descricao, processoRows }, titulo);
-  }, [titulo, tipo, numero, departamento, contaSncId, entidadeId, valor, data, dataVencimento, estado, descricao, processoRows]);
+    draft.save({ titulo, tipo, numero, departamento, contaSncId, entidadeId, valor, data, dataVencimento, estado, conta, descricao, processoRows }, titulo);
+  }, [titulo, tipo, numero, departamento, contaSncId, entidadeId, valor, data, dataVencimento, estado, conta, descricao, processoRows]);
 
   // Deteção de duplicados: mesmo valor + fornecedor + data próxima.
   useEffect(() => {
@@ -191,6 +192,7 @@ export function FaturaFormModal({ fatura, draftId, onClose, onSaved }: Props) {
     fd.append('departamento', departamento);
     fd.append('tipo', tipo);
     fd.append('estado', estado);
+    if (estado === 'Paga') fd.append('conta', conta);
     fd.append('contaSncId', String(contaSncId));
     fd.append('entidadeId', String(entidadeId));
     if (numero) fd.append('numero', numero);
@@ -415,6 +417,13 @@ export function FaturaFormModal({ fatura, draftId, onClose, onSaved }: Props) {
                 <FormField label="Estado"><Select value={estado} onChange={e => setEstado(e.target.value)}>
                   <option>Pendente</option><option>Paga</option>
                 </Select></FormField>
+                {estado === 'Paga' && (
+                  <FormField label="Pago por" hint="De onde saiu o dinheiro">
+                    <Select value={conta} onChange={e => setConta(e.target.value)}>
+                      <option>Banco</option><option>Numerário</option>
+                    </Select>
+                  </FormField>
+                )}
               </FormGrid>
             </FormSection>
 

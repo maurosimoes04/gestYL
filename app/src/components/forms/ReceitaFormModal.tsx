@@ -56,6 +56,7 @@ export function ReceitaFormModal({ receita, draftId, onClose, onSaved }: Props) 
   const [valor, setValor] = useState(draftData?.valor || (receita?.valor ? String(receita.valor) : ''));
   const [data, setData] = useState(draftData?.data || (receita?.data ? String(receita.data).slice(0, 10) : new Date().toISOString().slice(0, 10)));
   const [estado, setEstado] = useState(draftData?.estado || receita?.estado || 'Previsto');
+  const [conta, setConta] = useState<string>(draftData?.conta || receita?.movimento?.conta || 'Banco');
   const [observacoes, setObservacoes] = useState(draftData?.observacoes || receita?.observacoes || '');
   const [eventoId, setEventoId] = useState<number | null>(draftData?.eventoId ?? receita?.receitaEventos?.[0]?.eventoId ?? null);
   const [anexo, setAnexo] = useState<File | null>(null);
@@ -67,8 +68,8 @@ export function ReceitaFormModal({ receita, draftId, onClose, onSaved }: Props) 
   const [duplicados, setDuplicados] = useState<Array<{ id: number; titulo: string; data: string }>>([]);
 
   useEffect(() => {
-    draft.save({ titulo, contaSncId, entidadeId, valor, data, estado, observacoes, eventoId }, titulo);
-  }, [titulo, contaSncId, entidadeId, valor, data, estado, observacoes, eventoId]);
+    draft.save({ titulo, contaSncId, entidadeId, valor, data, estado, conta, observacoes, eventoId }, titulo);
+  }, [titulo, contaSncId, entidadeId, valor, data, estado, conta, observacoes, eventoId]);
 
   // Deteção de duplicados: mesmo valor + financiador + data próxima.
   useEffect(() => {
@@ -178,6 +179,7 @@ export function ReceitaFormModal({ receita, draftId, onClose, onSaved }: Props) 
     fd.append('valor', String(parseFloat(valor)));
     fd.append('data', data);
     fd.append('estado', estado);
+    if (estado === 'Recebido') fd.append('conta', conta);
     fd.append('categoria', categoria);
     fd.append('contaSncId', String(contaSncId));
     fd.append('entidadeId', String(entidadeId));
@@ -318,6 +320,13 @@ export function ReceitaFormModal({ receita, draftId, onClose, onSaved }: Props) 
                 <FormField label="Estado"><Select value={estado} onChange={e => setEstado(e.target.value)}>
                   <option>Previsto</option><option>Pendente</option><option>Recebido</option>
                 </Select></FormField>
+                {estado === 'Recebido' && (
+                  <FormField label="Recebido em" hint="Para onde entrou o dinheiro">
+                    <Select value={conta} onChange={e => setConta(e.target.value)}>
+                      <option>Banco</option><option>Numerário</option>
+                    </Select>
+                  </FormField>
+                )}
               </FormGrid>
             </FormSection>
 

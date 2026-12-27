@@ -107,7 +107,7 @@ router.get('/', async (req, res) => {
     const faturas = await prisma.fatura.findMany({
       where,
       orderBy: { data: 'desc' },
-      include: { faturaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } } },
+      include: { faturaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } }, movimento: { select: { conta: true } } },
       ...(limit && { take: parseInt(limit, 10) }),
       ...(offset && { skip: parseInt(offset, 10) }),
     });
@@ -280,7 +280,7 @@ router.post('/', uploadDespesa, async (req, res) => {
           },
         }),
       },
-      include: { faturaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } } },
+      include: { faturaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } }, movimento: { select: { conta: true } } },
     });
     await syncMovimentoParaFatura(novaFatura, req.body.conta);
     if (anexoFile) {
@@ -369,7 +369,7 @@ router.put('/:id', uploadDespesa, async (req, res) => {
     const updated = await prisma.fatura.update({
       where: { id },
       data: payload,
-      include: { faturaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } } },
+      include: { faturaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } }, movimento: { select: { conta: true } } },
     });
     await syncMovimentoParaFatura(updated, req.body.conta);
     if (anexoFile) {
@@ -437,7 +437,7 @@ router.post('/:id/analisar', async (req, res) => {
 
     const atualizada = await prisma.fatura.findUnique({
       where: { id },
-      include: { faturaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } } },
+      include: { faturaEventos: { include: { evento: { select: { id: true, nome: true } } } }, contaSnc: { select: { id: true, codigo: true, nome: true } }, entidade: { select: { id: true, nome: true, nif: true } }, movimento: { select: { conta: true } } },
     });
     res.json(atualizada);
   } catch (error: any) {

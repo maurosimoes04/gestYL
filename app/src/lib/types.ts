@@ -49,6 +49,7 @@ export interface Receita {
   contaSnc?: ContaSNC | null;
   entidade?: Entidade | null;
   anexo?: any;
+  movimento?: { conta: string } | null;
   receitaEventos?: Array<{ eventoId: number; valor: number; evento?: { id: number; nome: string } }>;
 }
 
@@ -72,6 +73,7 @@ export interface Fatura {
   anexo?: any;
   /** Comprovativo de pagamento (transferência, Multibanco, recibo). */
   comprovativo?: any;
+  movimento?: { conta: string } | null;
   faturaEventos?: Array<{ eventoId: number; valor: number; evento?: { id: number; nome: string } }>;
 }
 
