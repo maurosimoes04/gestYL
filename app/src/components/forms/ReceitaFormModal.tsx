@@ -8,6 +8,7 @@ import { SugestaoSncButton } from '@/components/ui/SugestaoSncButton';
 import { EntidadeSelect } from '@/components/ui/EntidadeSelect';
 import { ProcessoSelect } from '@/components/ui/ProcessoSelect';
 import { FileDropzone } from '@/components/ui/FileDropzone';
+import { DocumentPreview } from '@/components/ui/DocumentPreview';
 import { Spinner } from '@/components/ui/Spinner';
 import { Sparkles, AlertTriangle } from 'lucide-react';
 import { apiGet, apiPost, apiPut } from '@/lib/api';
@@ -193,7 +194,7 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
   }
 
   return (
-    <Modal open onClose={onClose} size="lg"
+    <Modal open onClose={onClose} size="xl"
            title={receita ? 'Editar receita' : 'Nova receita'}
            footer={<>
              <Button variant="ghost" onClick={onClose}>Cancelar</Button>
@@ -201,7 +202,7 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
            </>}>
       <form id="receitaForm" onSubmit={submit}>
         {duplicados.length > 0 && (
-          <div className="mb-4 flex items-start gap-2 rounded-md bg-warn-soft text-warn-ink px-3 py-2.5 text-sm">
+          <div className="mb-4 flex items-start gap-2 rounded-xl bg-warn-soft text-warn-ink px-3 py-2.5 text-sm">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
               <strong>Possível duplicado.</strong>{' '}
@@ -212,98 +213,116 @@ export function ReceitaFormModal({ receita, onClose, onSaved }: Props) {
             </span>
           </div>
         )}
-        <FormSection title="Identificação">
-          <FormField label="Título" required>
-            <Input value={titulo} onChange={e => setTitulo(e.target.value)} required placeholder="Descrição da receita" />
-          </FormField>
-        </FormSection>
 
-        <FormSection title="Classificação SNC + Entidade" accent>
-          <FormGrid>
-            <FormField label="Conta SNC" required>
-              <SncRichSelect tipos={['proveito', 'passivo', 'capital']} value={contaSncId} onChange={id => setContaSncId(id || '')} required />
-              <div className="mt-2">
-                <SugestaoSncButton
-                  tipo="receita"
-                  registoId={receita?.id ?? null}
-                  formData={{ titulo, valor, data, entidadeNome: entidades.find(e => e.id === entidadeId)?.nome, descricao: observacoes }}
-                  onAplicar={setContaSncId}
-                />
+        <div className="grid gap-5 md:grid-cols-[minmax(0,340px)_1fr]">
+          {/* ───────── Coluna esquerda: DOCUMENTO (sempre visível) ───────── */}
+          <div className="md:sticky md:top-2 md:self-start">
+            <FormSection title="Documento" accent className="mb-0">
+              <div className="mb-3 flex items-start gap-2 rounded-xl bg-accent-soft text-accent-ink px-3 py-2 text-xs">
+                <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>Anexa o documento e a <strong>IA preenche sozinha</strong> o valor, data, financiador e conta SNC. Confirma antes de guardar.</span>
               </div>
-            </FormField>
-            <FormField label="Entidade (financiador)" required>
-              <EntidadeSelect value={entidadeId} onChange={setEntidadeId} tipo="financiador" placeholder="IPDJ, Câmara, Junta…" />
-              {entidadeNova && !entidadeId && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-brand-soft text-brand-strong px-2.5 py-1.5 text-xs">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span>«{entidadeNova.nome}»{entidadeNova.nif ? ` (NIF ${entidadeNova.nif})` : ''} ainda não está registado.</span>
-                  <button type="button" onClick={criarEntidade} disabled={criandoEntidade}
-                          className="font-semibold underline hover:text-brand disabled:opacity-60">
-                    {criandoEntidade ? 'A criar…' : 'Criar entidade'}
-                  </button>
+
+              <DocumentPreview
+                file={anexo}
+                current={receita?.anexo?.originalName && !removerAnexo && !anexo ? {
+                  name: receita.anexo.originalName,
+                  onOpen: () => promise(openProtected(`/receitas/${receita.id}/anexo`), {
+                    loading: 'A abrir anexo…',
+                    success: 'Anexo aberto numa nova aba',
+                    error: (e) => e?.message || 'Não foi possível abrir',
+                  }),
+                } : null}
+                className="mb-3"
+              />
+
+              {extraindo && (
+                <div className="mb-2 flex items-center gap-2 text-xs text-brand">
+                  <Spinner className="w-3.5 h-3.5" /> A ler o documento com IA…
                 </div>
               )}
-            </FormField>
-            <FormField label="Processo" hint="Evento, projeto, investimento ou subsídio a que esta receita pertence (opcional).">
-              <ProcessoSelect value={eventoId} onChange={setEventoId} incluirFechados={!!eventoId} />
-            </FormField>
-          </FormGrid>
-        </FormSection>
+              {!extraindo && iaPreenchido.length > 0 && (
+                <div className="mb-2 flex items-start gap-2 text-xs text-good">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Preenchido pela IA: {iaPreenchido.join(', ')}. Confirma os valores.
+                </div>
+              )}
 
-        <FormSection title="Valores e datas">
-          <FormGrid cols={3}>
-            <FormField label="Valor (€)" required><Input type="number" step="0.01" value={valor} onChange={e => setValor(e.target.value)} required /></FormField>
-            <FormField label="Data" required><Input type="date" value={data} onChange={e => setData(e.target.value)} required /></FormField>
-            <FormField label="Estado"><Select value={estado} onChange={e => setEstado(e.target.value)}>
-              <option>Previsto</option><option>Pendente</option><option>Recebido</option>
-            </Select></FormField>
-          </FormGrid>
-        </FormSection>
+              <FileDropzone
+                value={anexo}
+                onChange={(f) => { setAnexo(f); if (f) lerDocumento(f); }}
+                hint="Recibo/comprovativo · PDF, JPG ou PNG · até 10 MB"
+              />
+              {receita?.anexo && !removerAnexo && !anexo && (
+                <button type="button" onClick={() => setRemoverAnexo(true)}
+                        className="text-xs text-bad-ink hover:underline mt-1.5">
+                  Remover anexo atual
+                </button>
+              )}
+              {removerAnexo && (
+                <p className="text-xs text-warn-ink mt-1.5">
+                  Anexo será removido ao guardar. <button type="button" onClick={() => setRemoverAnexo(false)} className="underline hover:text-ink">cancelar</button>
+                </p>
+              )}
+            </FormSection>
+          </div>
 
-        <FormSection title="Observações e anexo">
-          <FormField label="Observações" className="mb-3">
-            <Textarea value={observacoes} onChange={e => setObservacoes(e.target.value)} rows={2} />
-          </FormField>
-          <FormField label={receita?.anexo && !removerAnexo ? 'Substituir anexo' : 'Anexo (PDF/JPG/PNG)'}>
-            <div className="mb-2 flex items-start gap-2 rounded-md bg-accent-soft text-accent-ink px-3 py-2 text-xs">
-              <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <span>Anexa o documento e a <strong>IA preenche sozinha</strong> o valor, data, financiador e conta SNC. Confirma antes de guardar.</span>
-            </div>
-            {extraindo && (
-              <div className="mb-2 flex items-center gap-2 text-xs text-brand">
-                <Spinner className="w-3.5 h-3.5" /> A ler o documento com IA…
-              </div>
-            )}
-            {!extraindo && iaPreenchido.length > 0 && (
-              <div className="mb-2 flex items-start gap-2 text-xs text-good">
-                <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Preenchido pela IA: {iaPreenchido.join(', ')}. Confirma os valores.
-              </div>
-            )}
-            <FileDropzone
-              value={anexo}
-              onChange={(f) => { setAnexo(f); if (f) lerDocumento(f); }}
-              current={receita?.anexo?.originalName && !removerAnexo ? {
-                name: receita.anexo.originalName,
-                onOpen: () => promise(openProtected(`/receitas/${receita.id}/anexo`), {
-                  loading: 'A abrir anexo…',
-                  success: 'Anexo aberto numa nova aba',
-                  error: (e) => e?.message || 'Não foi possível abrir',
-                }),
-              } : null}
-            />
-          </FormField>
-          {receita?.anexo && !removerAnexo && (
-            <button type="button" onClick={() => setRemoverAnexo(true)}
-                    className="text-xs text-bad-ink hover:underline mt-1 self-start">
-              Remover anexo atual
-            </button>
-          )}
-          {removerAnexo && (
-            <p className="text-xs text-warn-ink mt-1">
-              Anexo será removido ao guardar. <button type="button" onClick={() => setRemoverAnexo(false)} className="underline hover:text-ink">cancelar</button>
-            </p>
-          )}
-        </FormSection>
+          {/* ───────── Coluna direita: CAMPOS ───────── */}
+          <div className="min-w-0">
+            <FormSection title="Identificação">
+              <FormField label="Título" required>
+                <Input value={titulo} onChange={e => setTitulo(e.target.value)} required placeholder="Descrição da receita" />
+              </FormField>
+            </FormSection>
+
+            <FormSection title="Classificação SNC + Entidade" accent>
+              <FormGrid>
+                <FormField label="Conta SNC" required>
+                  <SncRichSelect tipos={['proveito', 'passivo', 'capital']} value={contaSncId} onChange={id => setContaSncId(id || '')} required />
+                  <div className="mt-2">
+                    <SugestaoSncButton
+                      tipo="receita"
+                      registoId={receita?.id ?? null}
+                      formData={{ titulo, valor, data, entidadeNome: entidades.find(e => e.id === entidadeId)?.nome, descricao: observacoes }}
+                      onAplicar={setContaSncId}
+                    />
+                  </div>
+                </FormField>
+                <FormField label="Entidade (financiador)" required>
+                  <EntidadeSelect value={entidadeId} onChange={setEntidadeId} tipo="financiador" placeholder="IPDJ, Câmara, Junta…" />
+                  {entidadeNova && !entidadeId && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-xl bg-brand-soft text-brand-strong px-2.5 py-1.5 text-xs">
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span>«{entidadeNova.nome}»{entidadeNova.nif ? ` (NIF ${entidadeNova.nif})` : ''} ainda não está registado.</span>
+                      <button type="button" onClick={criarEntidade} disabled={criandoEntidade}
+                              className="font-semibold underline hover:text-brand disabled:opacity-60">
+                        {criandoEntidade ? 'A criar…' : 'Criar entidade'}
+                      </button>
+                    </div>
+                  )}
+                </FormField>
+                <FormField label="Processo" hint="Evento, projeto, investimento ou subsídio a que esta receita pertence (opcional).">
+                  <ProcessoSelect value={eventoId} onChange={setEventoId} incluirFechados={!!eventoId} />
+                </FormField>
+              </FormGrid>
+            </FormSection>
+
+            <FormSection title="Valores e datas">
+              <FormGrid cols={3}>
+                <FormField label="Valor (€)" required><Input type="number" step="0.01" value={valor} onChange={e => setValor(e.target.value)} required /></FormField>
+                <FormField label="Data" required><Input type="date" value={data} onChange={e => setData(e.target.value)} required /></FormField>
+                <FormField label="Estado"><Select value={estado} onChange={e => setEstado(e.target.value)}>
+                  <option>Previsto</option><option>Pendente</option><option>Recebido</option>
+                </Select></FormField>
+              </FormGrid>
+            </FormSection>
+
+            <FormSection title="Observações" className="mb-0">
+              <FormField label="Observações">
+                <Textarea value={observacoes} onChange={e => setObservacoes(e.target.value)} rows={2} />
+              </FormField>
+            </FormSection>
+          </div>
+        </div>
       </form>
     </Modal>
   );
