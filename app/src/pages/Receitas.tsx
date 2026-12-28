@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Paperclip, Pencil, Trash2, Search, Filter } from 'lucide-react';
+import { Plus, Paperclip, Pencil, Trash2, Search, Filter, Eye } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -15,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCatalogos } from '@/hooks/useCatalogos';
 import type { Receita } from '@/lib/types';
 import { ReceitaFormModal } from '@/components/forms/ReceitaFormModal';
+import { ReceitaDetailModal } from '@/components/forms/ReceitaDetailModal';
 import { NovoComRascunhos } from '@/components/ui/NovoComRascunhos';
 
 // Só financiamentos (cofinanciamentos, subsídios, patrocínios, doações, SNC 75x/59/258)
@@ -40,6 +41,7 @@ export function ReceitasPage() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Receita | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<Receita | null>(null);
   const readonly = role === 'fiscal';
 
   const contasReceita = useMemo(() => contas.filter(c => c.tipo === 'proveito' || c.tipo === 'passivo' || c.tipo === 'capital'), [contas]);
@@ -158,6 +160,10 @@ export function ReceitasPage() {
                 <TD align="right" mono className="font-semibold text-good">{fmtEuro(r.valor)}</TD>
                 <TD>
                   <div className="flex gap-1 justify-end">
+                    <button type="button" onClick={() => setViewing(r)}
+                            className="p-1.5 text-ink-soft hover:text-brand hover:bg-brand-soft rounded-lg transition-all duration-150 ease-spring active:scale-90" title="Ver detalhes">
+                      <Eye className="w-4 h-4" />
+                    </button>
                     {r.anexo && (
                       <button type="button"
                          onClick={() => promise(openProtected(`/receitas/${r.id}/anexo`), {
@@ -187,6 +193,10 @@ export function ReceitasPage() {
             ))}
           </TBody>
         </Table>
+      )}
+
+      {viewing && (
+        <ReceitaDetailModal receita={viewing} onClose={() => setViewing(null)} />
       )}
 
       {showForm && (

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Paperclip, Pencil, Trash2, Search, Filter, Receipt } from 'lucide-react';
+import { Plus, Paperclip, Pencil, Trash2, Search, Filter, Receipt, Eye } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -15,6 +15,7 @@ import { useCatalogos } from '@/hooks/useCatalogos';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Fatura } from '@/lib/types';
 import { FaturaFormModal } from '@/components/forms/FaturaFormModal';
+import { DespesaDetailModal } from '@/components/forms/DespesaDetailModal';
 import { NovoComRascunhos } from '@/components/ui/NovoComRascunhos';
 
 export function DespesasPage() {
@@ -32,6 +33,7 @@ export function DespesasPage() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Fatura | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<Fatura | null>(null);
   const readonly = role === 'fiscal';
 
   const contasDespesa = useMemo(() => contas.filter(c => c.tipo === 'gasto' || c.tipo === 'ativo'), [contas]);
@@ -157,6 +159,10 @@ export function DespesasPage() {
                 <TD align="right" mono className="font-semibold">{fmtEuro(f.valor)}</TD>
                 <TD>
                   <div className="flex gap-1 justify-end">
+                    <button type="button" onClick={() => setViewing(f)}
+                            className="p-1.5 text-ink-soft hover:text-brand hover:bg-brand-soft rounded-lg transition-all duration-150 ease-spring active:scale-90" title="Ver detalhes">
+                      <Eye className="w-4 h-4" />
+                    </button>
                     {f.anexo && (
                       <button type="button"
                          onClick={() => promise(openProtected(`/faturas/${f.id}/anexo`), {
@@ -197,6 +203,10 @@ export function DespesasPage() {
             ))}
           </TBody>
         </Table>
+      )}
+
+      {viewing && (
+        <DespesaDetailModal fatura={viewing} onClose={() => setViewing(null)} />
       )}
 
       {showForm && (
