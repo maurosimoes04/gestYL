@@ -178,6 +178,9 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const [diasFaltas, setDiasFaltas] = useState(editing?.diasFaltas?.toString() || '0');
   const [diasUteis, setDiasUteis] = useState(editing?.diasUteis?.toString() || '');
   const [diasUteisManual, setDiasUteisManual] = useState(!isNew); // em edição respeita o valor guardado
+  const [faltasManual, setFaltasManual] = useState(!isNew); // idem para as faltas
+  const [diasPresentes, setDiasPresentes] = useState<number | null>(null); // dias com registo de ponto no período
+  const [pontoCarregado, setPontoCarregado] = useState(false);
   const [bolsaMensal, setBolsaMensal] = useState(editing ? String(Number(editing.bolsaMensal)) : '');
   const [subRefDia, setSubRefDia] = useState(editing ? String(Number(editing.subsidioRefeicaoDia)) : '');
   const [observacoes, setObservacoes] = useState(editing?.observacoes || '');
@@ -217,12 +220,45 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
     }
   }, [mesRef, ajustarDatas]);
 
+  // Faltas automáticas do registo de ponto: conta os dias com presença no período.
+  useEffect(() => {
+    if (!isNew || !periodoInicio || !periodoFim) return;
+    const d = new Date(periodoInicio + 'T00:00:00');
+    const mes = d.getMonth() + 1;
+    const ano = d.getFullYear();
+    let cancel = false;
+    setPontoCarregado(false);
+    apiGet<any[]>(`/ponto/registos?entidadeId=${entidadeId}&mes=${mes}&ano=${ano}`)
+      .then(regs => {
+        if (cancel) return;
+        const presentes = (regs || []).filter(r => {
+          if (!r.horaEntrada) return false;
+          const dd = (typeof r.data === 'string' ? r.data : new Date(r.data).toISOString()).slice(0, 10);
+          return dd >= periodoInicio && dd <= periodoFim;
+        }).length;
+        setDiasPresentes(presentes);
+        setPontoCarregado(true);
+      })
+      .catch(() => { if (!cancel) { setDiasPresentes(null); setPontoCarregado(true); } });
+    return () => { cancel = true; };
+  }, [periodoInicio, periodoFim, entidadeId, isNew]);
+
   const faltas = Number(diasFaltas) || 0;
   const mensal = Number(bolsaMensal) || 0;
   const subRef = Number(subRefDia) || 0;
 
+  const diasUteisPeriodo = contarDiasUteis(periodoInicio, periodoFim);
+
+  // Faltas sugeridas pelo ponto: dias de semana do período − dias com presença.
+  // Só sugere se houver registos de ponto no período (senão assume 0 e fica ao critério do utilizador).
+  const temPonto = pontoCarregado && diasPresentes !== null && diasPresentes > 0;
+  const faltasSugeridas = temPonto ? Math.max(0, diasUteisPeriodo - (diasPresentes as number)) : 0;
+  useEffect(() => {
+    if (isNew && !faltasManual && pontoCarregado) setDiasFaltas(String(faltasSugeridas));
+  }, [faltasSugeridas, faltasManual, pontoCarregado, isNew]);
+
   // Dias úteis automáticos (dias de semana do período − faltas), a não ser que escrito à mão.
-  const diasUteisSugerido = Math.max(0, contarDiasUteis(periodoInicio, periodoFim) - faltas);
+  const diasUteisSugerido = Math.max(0, diasUteisPeriodo - faltas);
   useEffect(() => {
     if (!diasUteisManual) setDiasUteis(String(diasUteisSugerido));
   }, [diasUteisSugerido, diasUteisManual]);
@@ -371,7 +407,26 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
         </div>
         <div>
           <label className="block text-xs font-medium text-ink-soft mb-1">Dias de falta</label>
-          <Input type="number" min="0" value={diasFaltas} onChange={e => setDiasFaltas(e.target.value)} />
+          <Input type="number" min="0" value={diasFaltas}
+            onChange={e => { setDiasFaltas(e.target.value); setFaltasManual(true); }} />
+          {isNew && (
+            !faltasManual ? (
+              !pontoCarregado ? (
+                <p className="text-[0.7rem] text-ink-soft mt-1 italic">a ler ponto…</p>
+              ) : temPonto ? (
+                <p className="text-[0.7rem] text-green-700 mt-1 flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" /> do ponto ({diasUteisPeriodo} dias úteis − {diasPresentes} presentes)
+                </p>
+              ) : (
+                <p className="text-[0.7rem] text-accent-ink mt-1">sem registos de ponto — confirma as faltas</p>
+              )
+            ) : pontoCarregado ? (
+              <button type="button" className="text-[0.7rem] text-brand hover:underline mt-1"
+                onClick={() => setFaltasManual(false)}>
+                repor do ponto ({faltasSugeridas})
+              </button>
+            ) : null
+          )}
         </div>
         <div>
           <label className="block text-xs font-medium text-ink-soft mb-1">Dias úteis trabalhados *</label>
