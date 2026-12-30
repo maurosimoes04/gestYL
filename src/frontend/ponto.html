@@ -257,13 +257,25 @@
       }
     }
 
+    function obterLocalizacao() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) return resolve(null);
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          () => resolve(null),
+          { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+        );
+      });
+    }
+
     async function submitPin() {
       const pin = pinDigits.join('');
       try {
+        const loc = await obterLocalizacao();
         const res = await fetch(API + '/marcar', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entidadeId: selectedPessoa.id, pin }),
+          body: JSON.stringify({ entidadeId: selectedPessoa.id, pin, lat: loc?.lat, lng: loc?.lng }),
         });
         const data = await res.json();
         if (!res.ok) {

@@ -28,10 +28,12 @@ pontoPublicRouter.get('/pessoas', async (_req, res) => {
 
 // Marcar ponto (entrada ou saída)
 pontoPublicRouter.post('/marcar', async (req, res) => {
-  const { entidadeId, pin } = req.body || {};
+  const { entidadeId, pin, lat, lng } = req.body || {};
   if (!entidadeId || !pin) {
     return res.status(400).json({ error: 'entidadeId e pin são obrigatórios' });
   }
+  const latNum = typeof lat === 'number' && isFinite(lat) ? lat : null;
+  const lngNum = typeof lng === 'number' && isFinite(lng) ? lng : null;
 
   const pessoa = await prisma.entidade.findFirst({
     where: { id: entidadeId, ativo: true, tipos: { hasSome: ['pessoa-interna'] } },
@@ -56,7 +58,7 @@ pontoPublicRouter.post('/marcar', async (req, res) => {
 
   if (!registo) {
     registo = await prisma.registoPonto.create({
-      data: { entidadeId: pessoa.id, data: hoje, horaEntrada: agora },
+      data: { entidadeId: pessoa.id, data: hoje, horaEntrada: agora, entradaLat: latNum, entradaLng: lngNum },
     });
     return res.json({ tipo: 'entrada', nome: pessoa.nome, hora: agora, registo });
   }
@@ -64,7 +66,7 @@ pontoPublicRouter.post('/marcar', async (req, res) => {
   if (!registo.horaSaida) {
     registo = await prisma.registoPonto.update({
       where: { id: registo.id },
-      data: { horaSaida: agora },
+      data: { horaSaida: agora, saidaLat: latNum, saidaLng: lngNum },
     });
     return res.json({ tipo: 'saida', nome: pessoa.nome, hora: agora, registo });
   }
@@ -140,6 +142,31 @@ router.get('/', async (req, res) => {
     orderBy: [{ data: 'desc' }, { entidade: { nome: 'asc' } }],
   });
   return res.json(registos);
+});
+
+// Criar registo manualmente (admin) — ex.: pessoa esqueceu-se de picar.
+// Upsert pelo par (entidade, dia), marcado como manual.
+router.post('/', async (req, res) => {
+  const { entidadeId, data, horaEntrada, horaSaida, observacoes } = req.body || {};
+  if (!entidadeId || !data) {
+    return res.status(400).json({ error: 'entidadeId e data são obrigatórios' });
+  }
+  const dia = new Date(`${String(data).slice(0, 10)}T00:00:00`);
+  if (isNaN(dia.getTime())) return res.status(400).json({ error: 'Data inválida' });
+
+  const dados = {
+    horaEntrada: horaEntrada ? new Date(horaEntrada) : null,
+    horaSaida: horaSaida ? new Date(horaSaida) : null,
+    observacoes: observacoes || null,
+    manual: true,
+  };
+
+  const registo = await prisma.registoPonto.upsert({
+    where: { entidadeId_data: { entidadeId: Number(entidadeId), data: dia } },
+    create: { entidadeId: Number(entidadeId), data: dia, ...dados },
+    update: dados,
+  });
+  return res.json(registo);
 });
 
 // Criar/editar registo manualmente (admin)

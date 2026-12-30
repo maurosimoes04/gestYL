@@ -1,0 +1,81 @@
+// Feriados nacionais de Portugal + utilitários de dias úteis.
+
+export function ymd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Domingo de Páscoa (algoritmo de Gauss/computus) para um ano. */
+export function domingoPascoa(ano: number): Date {
+  const a = ano % 19;
+  const b = Math.floor(ano / 100);
+  const c = ano % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31); // 3 = março, 4 = abril
+  const dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(ano, mes - 1, dia);
+}
+
+/**
+ * Feriados nacionais obrigatórios de Portugal (fixos + móveis da Páscoa),
+ * como mapa 'YYYY-MM-DD' → nome. NÃO inclui municipais nem Carnaval (facultativo).
+ */
+export function feriadosNacionais(ano: number): Map<string, string> {
+  const fixos: Array<[number, number, string]> = [
+    [1, 1, 'Ano Novo'],
+    [4, 25, 'Dia da Liberdade'],
+    [5, 1, 'Dia do Trabalhador'],
+    [6, 10, 'Dia de Portugal'],
+    [8, 15, 'Assunção de Nossa Senhora'],
+    [10, 5, 'Implantação da República'],
+    [11, 1, 'Todos os Santos'],
+    [12, 1, 'Restauração da Independência'],
+    [12, 8, 'Imaculada Conceição'],
+    [12, 25, 'Natal'],
+  ];
+  const map = new Map<string, string>();
+  for (const [m, d, nome] of fixos) {
+    map.set(`${ano}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, nome);
+  }
+  const pascoa = domingoPascoa(ano);
+  const sextaSanta = new Date(pascoa); sextaSanta.setDate(pascoa.getDate() - 2);
+  const corpoDeus = new Date(pascoa); corpoDeus.setDate(pascoa.getDate() + 60);
+  map.set(ymd(pascoa), 'Páscoa');
+  map.set(ymd(sextaSanta), 'Sexta-feira Santa');
+  map.set(ymd(corpoDeus), 'Corpo de Deus');
+  return map;
+}
+
+/** Nome do feriado nessa data ISO ('YYYY-MM-DD'), ou null. */
+export function nomeFeriado(iso: string): string | null {
+  const ano = Number(iso.slice(0, 4));
+  if (!ano) return null;
+  return feriadosNacionais(ano).get(iso) ?? null;
+}
+
+/** Conta dias úteis (seg–sex, excluindo feriados nacionais) entre duas datas ISO (inclusive). */
+export function contarDiasUteis(inicioISO: string, fimISO: string): number {
+  if (!inicioISO || !fimISO) return 0;
+  const start = new Date(inicioISO + 'T00:00:00');
+  const end = new Date(fimISO + 'T00:00:00');
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) return 0;
+  const feriados = new Set<string>();
+  for (let a = start.getFullYear(); a <= end.getFullYear(); a++) {
+    feriadosNacionais(a).forEach((_, k) => feriados.add(k));
+  }
+  let n = 0;
+  const d = new Date(start);
+  while (d <= end) {
+    const wd = d.getDay();
+    if (wd !== 0 && wd !== 6 && !feriados.has(ymd(d))) n++;
+    d.setDate(d.getDate() + 1);
+  }
+  return n;
+}
