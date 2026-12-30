@@ -99,9 +99,15 @@ export function RecibosBolsaSection({ entidadeId, processos, readonly }: Props) 
                 </div>
                 {r.reciboProcessos && r.reciboProcessos.length > 0 && (
                   <div className="text-[0.65rem] text-ink-soft mt-0.5 flex flex-wrap gap-1">
-                    {r.reciboProcessos.map(rp => (
-                      <span key={rp.eventoId} className="bg-surface-alt px-1.5 py-0.5 rounded">{rp.evento?.nome} ({fmtEuro(rp.valor)})</span>
-                    ))}
+                    {r.reciboProcessos.map(rp => {
+                      const ce = Number(r.custoEntidade) || 0;
+                      const pct = ce > 0 ? Math.round(Number(rp.valor) / ce * 100) : null;
+                      return (
+                        <span key={rp.eventoId} className="bg-surface-alt px-1.5 py-0.5 rounded">
+                          {rp.evento?.nome} ({pct !== null ? `${pct}% · ` : ''}{fmtEuro(rp.valor)})
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -138,7 +144,7 @@ export function RecibosBolsaSection({ entidadeId, processos, readonly }: Props) 
   );
 }
 
-interface ProcessoLink { processoId: number; valor: number; cobreTSUPatronal: boolean; valorAuto?: boolean; }
+interface ProcessoLink { processoId: number; pct: number; cobreTSUPatronal: boolean; }
 
 function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editing, onClose, onSaved }: {
   entidadeId: number;
@@ -175,9 +181,14 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
-  const [linkedProcessos, setLinkedProcessos] = useState<ProcessoLink[]>(
-    editing?.reciboProcessos?.map(rp => ({ processoId: rp.eventoId, valor: Number(rp.valor), cobreTSUPatronal: !!rp.cobreTSUPatronal, valorAuto: false })) || []
-  );
+  const [linkedProcessos, setLinkedProcessos] = useState<ProcessoLink[]>(() => {
+    const ce = Number(editing?.custoEntidade) || 0; // base para reconverter euros → %
+    return editing?.reciboProcessos?.map(rp => ({
+      processoId: rp.eventoId,
+      pct: ce > 0 ? +(Number(rp.valor) / ce * 100).toFixed(2) : 100,
+      cobreTSUPatronal: !!rp.cobreTSUPatronal,
+    })) || [];
+  });
   const [addProcessoId, setAddProcessoId] = useState('');
 
   // Defaults do contrato (bolsa + sub. refeição) + nº recibo + auto-associar o subsídio da pessoa.
@@ -192,7 +203,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
       // Se a pessoa tem exatamente um subsídio, associa-o automaticamente.
       if (processos.length === 1) {
         const anterior = recibosAnteriores.flatMap(r => r.reciboProcessos || []).find(rp => rp.eventoId === processos[0].id);
-        setLinkedProcessos([{ processoId: processos[0].id, valor: 0, cobreTSUPatronal: anterior?.cobreTSUPatronal ?? true, valorAuto: true }]);
+        setLinkedProcessos([{ processoId: processos[0].id, pct: 100, cobreTSUPatronal: anterior?.cobreTSUPatronal ?? true }]);
       }
     } else {
       setLoaded(true);
@@ -289,19 +300,16 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const totalLiquido = +(bolsaBruta - valorTSUTrabalhador + subsidioRefeicao).toFixed(2);
   const custoEntidade = +(bolsaBruta + valorTSUPatronal + subsidioRefeicao).toFixed(2);
 
-  // Mantém o valor dos processos "automáticos" sincronizado com o custo da entidade.
-  useEffect(() => {
-    setLinkedProcessos(prev => {
-      if (!prev.some(p => p.valorAuto)) return prev;
-      return prev.map(p => p.valorAuto ? { ...p, valor: custoEntidade } : p);
-    });
-  }, [custoEntidade]);
+  // A percentagem é sobre o custo total da entidade; o euro é derivado daqui.
+  const valorDoProcesso = (pct: number) => +((pct / 100) * custoEntidade).toFixed(2);
 
   function addProcesso() {
     const pid = Number(addProcessoId);
     if (!pid || linkedProcessos.some(p => p.processoId === pid)) return;
     const anterior = recibosAnteriores.flatMap(r => r.reciboProcessos || []).find(rp => rp.eventoId === pid);
-    setLinkedProcessos([...linkedProcessos, { processoId: pid, valor: custoEntidade, cobreTSUPatronal: !!anterior?.cobreTSUPatronal, valorAuto: true }]);
+    // 1º apoio assume 100%; os seguintes entram a 0% para o utilizador repartir.
+    const pct = linkedProcessos.length === 0 ? 100 : 0;
+    setLinkedProcessos([...linkedProcessos, { processoId: pid, pct, cobreTSUPatronal: !!anterior?.cobreTSUPatronal }]);
     setAddProcessoId('');
   }
 
@@ -309,8 +317,8 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
     setLinkedProcessos(linkedProcessos.filter(p => p.processoId !== pid));
   }
 
-  function updateProcessoValor(pid: number, val: number) {
-    setLinkedProcessos(linkedProcessos.map(p => p.processoId === pid ? { ...p, valor: val, valorAuto: false } : p));
+  function updateProcessoPct(pid: number, pct: number) {
+    setLinkedProcessos(linkedProcessos.map(p => p.processoId === pid ? { ...p, pct } : p));
   }
 
   function toggleCobreTSU(pid: number, v: boolean) {
@@ -328,7 +336,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
     try {
       const body = {
         numeroRecibo, entidadeId,
-        processos: linkedProcessos.map(p => ({ processoId: p.processoId, valor: p.valor, cobreTSUPatronal: p.cobreTSUPatronal })),
+        processos: linkedProcessos.map(p => ({ processoId: p.processoId, valor: valorDoProcesso(p.pct), cobreTSUPatronal: p.cobreTSUPatronal })),
         periodoInicio, periodoFim,
         diasUteis: Number(diasUteis), diasFaltas: faltas, diasFaltasJustificadas: faltasJustificadas,
         bolsaMensal: mensal,
@@ -492,15 +500,27 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
                     <input type="checkbox" checked={lp.cobreTSUPatronal} onChange={e => toggleCobreTSU(lp.processoId, e.target.checked)} />
                     cobre TSU patronal
                   </label>
-                  <Input type="number" step="0.01" min="0" className="w-28 text-right text-sm"
-                    value={lp.valor} onChange={e => updateProcessoValor(lp.processoId, Number(e.target.value))} />
-                  <span className="text-xs text-ink-soft">€</span>
+                  <Input type="number" step="1" min="0" max="100" className="w-16 text-right text-sm"
+                    value={lp.pct} onChange={e => updateProcessoPct(lp.processoId, Number(e.target.value))} />
+                  <span className="text-xs text-ink-soft">%</span>
+                  <span className="text-xs text-ink-soft font-mono w-20 text-right">{fmtEuro(valorDoProcesso(lp.pct))}</span>
                   <button onClick={() => removeProcesso(lp.processoId)} className="p-0.5 text-ink-soft hover:text-bad-ink rounded">
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               );
             })}
+            {linkedProcessos.length > 1 && (() => {
+              const somaPct = linkedProcessos.reduce((s, p) => s + (Number(p.pct) || 0), 0);
+              const okTotal = Math.abs(somaPct - 100) < 0.01;
+              return (
+                <div className={`flex items-center justify-end gap-2 px-2 text-xs ${okTotal ? 'text-ink-soft' : 'text-bad-ink'}`}>
+                  <span>Total: {somaPct.toFixed(0)}%</span>
+                  <span className="font-mono">{fmtEuro(linkedProcessos.reduce((s, p) => s + valorDoProcesso(p.pct), 0))}</span>
+                  {!okTotal && <span>(não soma 100%)</span>}
+                </div>
+              );
+            })()}
           </div>
         )}
         {linkedProcessos.length === 0 && (
