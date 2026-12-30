@@ -389,6 +389,10 @@ router.get('/:id/pdf', async (req: Request, res: Response) => {
     row(`Desconto faltas (${recibo.diasFaltas}d × ${fmtEur(Number(recibo.bolsaMensal) / 30)}/dia)`, `- ${fmtEur(recibo.descontoFaltas)}`, { color: '#dc2626' });
   }
 
+  if (Number((recibo as any).diasFaltasJustificadas) > 0) {
+    row(`Faltas justificadas (${(recibo as any).diasFaltasJustificadas}d) — sem desconto na bolsa`, '—', { color: '#6b7280' });
+  }
+
   row('Bolsa bruta', fmtEur(recibo.bolsaBruta), { bold: true });
 
   const taxaTrab = Number(recibo.taxaTSUTrabalhador) * 100;
