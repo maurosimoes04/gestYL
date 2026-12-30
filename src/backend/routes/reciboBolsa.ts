@@ -16,7 +16,9 @@ function diasCorridos(inicio: Date, fim: Date): number {
 
 function calcRecibo(bolsaMensal: number, diasPeriodo: number, diasFaltas: number, diasUteis: number, subsidioRefeicaoDia: number, taxaPatronal = TSU_PATRONAL, taxaTrab = TSU_TRABALHADOR) {
   const valorDia = +(bolsaMensal / 30).toFixed(4);
-  const bolsaProporcional = +(valorDia * diasPeriodo).toFixed(2);
+  // Mês inteiro paga a bolsa cheia; só meses parciais é que proporcionalizam por dias corridos.
+  const mesCheio = diasPeriodo >= 28;
+  const bolsaProporcional = mesCheio ? bolsaMensal : +(valorDia * diasPeriodo).toFixed(2);
   const descontoFaltas = +(valorDia * diasFaltas).toFixed(2);
   const bolsaBruta = +(bolsaProporcional - descontoFaltas).toFixed(2);
   const valorTSUPatronal = +(bolsaBruta * taxaPatronal).toFixed(2);

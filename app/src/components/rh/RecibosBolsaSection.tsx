@@ -324,7 +324,8 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
     : 30;
   const mesCheio = diasPeriodo >= 28;
   const valorDia = +(mensal / 30).toFixed(4);
-  const bolsaProporcional = +(valorDia * diasPeriodo).toFixed(2);
+  // Mês inteiro paga a bolsa cheia; só meses parciais é que proporcionalizam por dias corridos.
+  const bolsaProporcional = mesCheio ? mensal : +(valorDia * diasPeriodo).toFixed(2);
   const descontoFaltas = +(valorDia * faltas).toFixed(2);
   const bolsaBruta = +(bolsaProporcional - descontoFaltas).toFixed(2);
   const valorTSUPatronal = +(bolsaBruta * TSU_PATRONAL).toFixed(2);
