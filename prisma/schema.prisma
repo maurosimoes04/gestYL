@@ -132,6 +132,7 @@ model RegistoPonto {
   saidaLat      Float?
   saidaLng      Float?
   manual        Boolean   @default(false)
+  faltaJustificada Boolean @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -470,7 +471,8 @@ model ReciboBolsa {
   periodoInicio       DateTime @db.Date                          // ex: 01/11/2026
   periodoFim          DateTime @db.Date                          // ex: 30/11/2026
   diasUteis           Int                                        // dias úteis trabalhados no período
-  diasFaltas          Int      @default(0)                       // dias de falta (desconto = bolsaMensal/30 × diasFaltas)
+  diasFaltas          Int      @default(0)                       // faltas injustificadas (desconto = bolsaMensal/30 × diasFaltas)
+  diasFaltasJustificadas Int   @default(0)                       // faltas justificadas (sem desconto na bolsa; só perdem alimentação)
   // Bolsa mensal (conforme contrato IEFP, sujeita a TSU)
   bolsaMensal         Decimal  @db.Decimal(10, 2)                // valor fixo mensal (ex: 913.12)
   descontoFaltas      Decimal  @db.Decimal(10, 2) @default(0)    // bolsaMensal/30 × diasFaltas

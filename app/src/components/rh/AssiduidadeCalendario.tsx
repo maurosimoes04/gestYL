@@ -18,6 +18,7 @@ interface Registo {
   saidaLat?: number | null;
   saidaLng?: number | null;
   manual?: boolean;
+  faltaJustificada?: boolean;
 }
 
 interface Encerramento { id: number; data: string; descricao: string | null; }
@@ -38,7 +39,7 @@ function fmtHoras(min: number): string {
   return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
 }
 
-type EstadoDia = 'completo' | 'incompleto' | 'falta' | 'feriado' | 'fechada' | 'fds' | 'futuro' | 'vazio';
+type EstadoDia = 'completo' | 'incompleto' | 'falta' | 'falta_justificada' | 'feriado' | 'fechada' | 'fds' | 'futuro' | 'vazio';
 
 export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: number; readonly?: boolean }) {
   const { toast } = useToast();
@@ -90,7 +91,7 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
       const fechada = fechadasPorDia.get(iso) || null;
       const estado: EstadoDia = estadoDoDia({
         iso, dow, temEntrada: !!reg?.horaEntrada, temSaida: !!reg?.horaSaida,
-        feriado: feriados.has(iso), fechada: !!fechada, hojeISO: hojeIso,
+        feriado: feriados.has(iso), fechada: !!fechada, faltaJustificada: !!reg?.faltaJustificada, hojeISO: hojeIso,
       });
       arr.push({ iso, dia, estado, registo: reg, encerramento: fechada });
     }
@@ -98,15 +99,16 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
   }, [primeiroDiaSemana, diasNoMes, ano, mes, porDia, fechadasPorDia, feriados, hojeIso]);
 
   const resumo = useMemo(() => {
-    let presentes = 0, faltas = 0, feriadosUteis = 0, fechadas = 0, totalMin = 0;
+    let presentes = 0, faltas = 0, faltasJust = 0, feriadosUteis = 0, fechadas = 0, totalMin = 0;
     for (const c of celulas) {
       if (!c) continue;
       if (c.estado === 'completo' || c.estado === 'incompleto') { presentes++; totalMin += c.registo ? minutosDe(c.registo) : 0; }
       else if (c.estado === 'falta') faltas++;
+      else if (c.estado === 'falta_justificada') faltasJust++;
       else if (c.estado === 'feriado') feriadosUteis++;
       else if (c.estado === 'fechada') fechadas++;
     }
-    return { presentes, faltas, feriadosUteis, fechadas, totalMin };
+    return { presentes, faltas, faltasJust, feriadosUteis, fechadas, totalMin };
   }, [celulas]);
 
   function mudarMes(delta: number) {
@@ -119,6 +121,7 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
     completo: 'bg-good-soft text-good-ink border-good/30',
     incompleto: 'bg-accent-soft text-accent-ink border-accent/30',
     falta: 'bg-bad-soft text-bad-ink border-bad/30',
+    falta_justificada: 'bg-white text-bad-ink border-bad/40 border-dashed',
     feriado: 'bg-brand-soft text-brand border-brand/20',
     fechada: 'bg-info-soft text-info-ink border-info/30',
     fds: 'bg-surface-alt text-ink-muted border-transparent',
@@ -169,6 +172,7 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
                   {c.estado === 'completo' && <span className="font-mono text-[0.6rem] leading-tight mt-0.5">{fmtHoras(mins)}</span>}
                   {c.estado === 'incompleto' && <span className="text-[0.55rem] leading-tight mt-0.5">entrada</span>}
                   {c.estado === 'falta' && <span className="text-[0.55rem] leading-tight mt-0.5">falta</span>}
+                  {c.estado === 'falta_justificada' && <span className="text-[0.5rem] leading-tight mt-0.5">falta justif.</span>}
                   {c.estado === 'fechada' && <span className="text-[0.5rem] leading-tight mt-0.5">sede fechada</span>}
                   {feriadoNome && <span className="text-[0.5rem] leading-tight mt-0.5 line-clamp-2">{feriadoNome}</span>}
                   <span className="absolute top-0.5 right-0.5 flex gap-0.5">
@@ -185,6 +189,7 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
             <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded bg-good-soft border border-good/30 inline-block" /> presente</span>
             <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded bg-accent-soft border border-accent/30 inline-block" /> sem saída</span>
             <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded bg-bad-soft border border-bad/30 inline-block" /> falta</span>
+            <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded bg-white border border-dashed border-bad/40 inline-block" /> falta justificada</span>
             <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded bg-brand-soft border border-brand/20 inline-block" /> feriado</span>
             <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded bg-info-soft border border-info/30 inline-block" /> sede fechada</span>
             <span className="flex items-center gap-1"><MapPin className="w-2.5 h-2.5" /> com localização</span>
@@ -195,6 +200,7 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
           <div className="flex flex-wrap gap-4 text-xs font-semibold border-t border-line-soft pt-2 mt-2">
             <span className="text-good-ink">{resumo.presentes} presente(s)</span>
             {resumo.faltas > 0 && <span className="text-bad-ink">{resumo.faltas} falta(s)</span>}
+            {resumo.faltasJust > 0 && <span className="text-bad-ink/70">{resumo.faltasJust} justificada(s)</span>}
             {resumo.feriadosUteis > 0 && <span className="text-brand">{resumo.feriadosUteis} feriado(s)</span>}
             {resumo.fechadas > 0 && <span className="text-info-ink">{resumo.fechadas} sede fechada</span>}
             <span className="text-ink font-mono ml-auto">{fmtHoras(resumo.totalMin) || '0h00'}</span>
@@ -280,6 +286,24 @@ function EditarDiaModal({ entidadeId, iso, registo, encerramento, onClose, onSav
     finally { setSaving(false); }
   }
 
+  async function marcarJustificada() {
+    setSaving(true);
+    try { await apiPost('/ponto/registos', { entidadeId, data: iso, faltaJustificada: true, observacoes: obs || null }); onSaved(); }
+    catch (e: any) { onError(e.message || 'Erro ao marcar'); }
+    finally { setSaving(false); }
+  }
+
+  async function limparRegisto() {
+    if (!registo) return;
+    setSaving(true);
+    try { await apiDel(`/ponto/registos/${registo.id}`); onSaved(); }
+    catch (e: any) { onError(e.message || 'Erro'); }
+    finally { setSaving(false); }
+  }
+
+  const semPresenca = !registo?.horaEntrada;
+  const ehJustificada = semPresenca && !!registo?.faltaJustificada;
+
   // Dia de sede fechada: vista dedicada (pago, sem subsídio de refeição; aplica-se a todos).
   if (encerramento) {
     return (
@@ -329,13 +353,29 @@ function EditarDiaModal({ entidadeId, iso, registo, encerramento, onClose, onSav
         </div>
       </div>
 
-      {!registo && (
-        <div className="mt-4 pt-3 border-t border-line-soft">
+      {semPresenca && (
+        <div className="mt-4 pt-3 border-t border-line-soft space-y-2">
+          {ehJustificada ? (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-bad-ink">Falta justificada — recebe a bolsa, sem subsídio de refeição.</span>
+              <button type="button" onClick={limparRegisto} disabled={saving}
+                className="text-[0.7rem] text-brand hover:underline disabled:opacity-50 shrink-0">
+                tornar injustificada
+              </button>
+            </div>
+          ) : (
+            <div>
+              <button type="button" onClick={marcarJustificada} disabled={saving}
+                className="flex items-center gap-1.5 text-xs text-bad-ink hover:underline disabled:opacity-50">
+                Marcar falta como justificada
+              </button>
+              <p className="text-[0.7rem] text-ink-soft mt-1">Recebe a bolsa do dia; só não recebe o subsídio de refeição.</p>
+            </div>
+          )}
           <button type="button" onClick={marcarFechada} disabled={saving}
             className="flex items-center gap-1.5 text-xs text-info-ink hover:underline disabled:opacity-50">
             <Building2 className="w-3.5 h-3.5" /> Marcar como sede fechada (aplica-se a todos)
           </button>
-          <p className="text-[0.7rem] text-ink-soft mt-1">Dia pago, mas sem subsídio de refeição.</p>
         </div>
       )}
 

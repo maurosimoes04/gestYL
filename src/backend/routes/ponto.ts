@@ -147,7 +147,7 @@ router.get('/', async (req, res) => {
 // Criar registo manualmente (admin) — ex.: pessoa esqueceu-se de picar.
 // Upsert pelo par (entidade, dia), marcado como manual.
 router.post('/', async (req, res) => {
-  const { entidadeId, data, horaEntrada, horaSaida, observacoes } = req.body || {};
+  const { entidadeId, data, horaEntrada, horaSaida, observacoes, faltaJustificada } = req.body || {};
   if (!entidadeId || !data) {
     return res.status(400).json({ error: 'entidadeId e data são obrigatórios' });
   }
@@ -159,6 +159,7 @@ router.post('/', async (req, res) => {
     horaSaida: horaSaida ? new Date(horaSaida) : null,
     observacoes: observacoes || null,
     manual: true,
+    faltaJustificada: !!faltaJustificada,
   };
 
   const registo = await prisma.registoPonto.upsert({

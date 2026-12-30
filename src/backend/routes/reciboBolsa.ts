@@ -167,6 +167,7 @@ router.post('/', async (req: Request, res: Response) => {
   const b = req.body;
   const bolsaMensal = Number(b.bolsaMensal);
   const diasFaltas = Number(b.diasFaltas) || 0;
+  const diasFaltasJustificadas = Number(b.diasFaltasJustificadas) || 0;
   const diasUteis = Number(b.diasUteis);
   const subsidioRefeicaoDia = Number(b.subsidioRefeicaoDia) || 0;
   const taxaPatronal = Number(b.taxaTSUPatronal) || TSU_PATRONAL;
@@ -185,7 +186,7 @@ router.post('/', async (req: Request, res: Response) => {
       entidadeId: Number(b.entidadeId),
       periodoInicio: new Date(b.periodoInicio),
       periodoFim: new Date(b.periodoFim),
-      diasUteis, diasFaltas, bolsaMensal,
+      diasUteis, diasFaltas, diasFaltasJustificadas, bolsaMensal,
       descontoFaltas: calc.descontoFaltas,
       bolsaBruta: calc.bolsaBruta,
       taxaTSUPatronal: taxaPatronal,
@@ -226,6 +227,7 @@ router.put('/:id', async (req: Request, res: Response) => {
   if (b.bolsaMensal != null) {
     const bolsaMensal = Number(b.bolsaMensal);
     const diasFaltas = Number(b.diasFaltas) || 0;
+    const diasFaltasJustificadas = Number(b.diasFaltasJustificadas) || 0;
     const diasUteis = Number(b.diasUteis);
     const subsidioRefeicaoDia = Number(b.subsidioRefeicaoDia) || 0;
     const taxaPatronal = Number(b.taxaTSUPatronal) || TSU_PATRONAL;
@@ -233,7 +235,7 @@ router.put('/:id', async (req: Request, res: Response) => {
     const diasPeriodo = diasCorridos(new Date(b.periodoInicio), new Date(b.periodoFim));
     const calc = calcRecibo(bolsaMensal, diasPeriodo, diasFaltas, diasUteis, subsidioRefeicaoDia, taxaPatronal, taxaTrab);
     Object.assign(data, {
-      bolsaMensal, diasFaltas, diasUteis,
+      bolsaMensal, diasFaltas, diasFaltasJustificadas, diasUteis,
       descontoFaltas: calc.descontoFaltas, bolsaBruta: calc.bolsaBruta,
       taxaTSUPatronal: taxaPatronal, valorTSUPatronal: calc.valorTSUPatronal,
       taxaTSUTrabalhador: taxaTrab, valorTSUTrabalhador: calc.valorTSUTrabalhador,

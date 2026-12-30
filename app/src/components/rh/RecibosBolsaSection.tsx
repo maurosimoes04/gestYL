@@ -165,6 +165,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const [diasUteisManual, setDiasUteisManual] = useState(!isNew); // em edição respeita o valor guardado
   const [faltasManual, setFaltasManual] = useState(!isNew); // idem para as faltas
   const [presentesSet, setPresentesSet] = useState<Set<string>>(new Set()); // dias com entrada no período
+  const [justificadasSet, setJustificadasSet] = useState<Set<string>>(new Set()); // faltas justificadas
   const [pontoCarregado, setPontoCarregado] = useState(false);
   const [encerramentos, setEncerramentos] = useState<Set<string>>(new Set()); // dias de sede fechada no período
   const [bolsaMensal, setBolsaMensal] = useState(editing ? String(Number(editing.bolsaMensal)) : '');
@@ -218,15 +219,18 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
       .then(regs => {
         if (cancel) return;
         const set = new Set<string>();
+        const just = new Set<string>();
         for (const r of regs || []) {
-          if (!r.horaEntrada) continue;
           const dd = (typeof r.data === 'string' ? r.data : new Date(r.data).toISOString()).slice(0, 10);
-          if (dd >= periodoInicio && dd <= periodoFim) set.add(dd);
+          if (dd < periodoInicio || dd > periodoFim) continue;
+          if (r.horaEntrada) set.add(dd);
+          else if (r.faltaJustificada) just.add(dd);
         }
         setPresentesSet(set);
+        setJustificadasSet(just);
         setPontoCarregado(true);
       })
-      .catch(() => { if (!cancel) { setPresentesSet(new Set()); setPontoCarregado(true); } });
+      .catch(() => { if (!cancel) { setPresentesSet(new Set()); setJustificadasSet(new Set()); setPontoCarregado(true); } });
     return () => { cancel = true; };
   }, [periodoInicio, periodoFim, entidadeId, isNew]);
 
@@ -249,10 +253,12 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
 
   // Contagem com a MESMA lógica do calendário (ignora dias futuros, feriados e sede fechada).
   const hojeISO = ymd(new Date());
-  const assid = contarAssiduidade(periodoInicio, periodoFim, presentesSet, encerramentos, hojeISO);
-  const temPonto = pontoCarregado && presentesSet.size > 0;
+  const assid = contarAssiduidade(periodoInicio, periodoFim, presentesSet, encerramentos, justificadasSet, hojeISO);
+  const temPonto = pontoCarregado && (presentesSet.size > 0 || justificadasSet.size > 0);
+  // Faltas justificadas: recebem a bolsa, só perdem a alimentação (não entram no desconto).
+  const faltasJustificadas = assid.faltasJustificadas;
 
-  // Faltas sugeridas = faltas do calendário. Só sugere se houver registos de ponto no período.
+  // Faltas (injustificadas) sugeridas = faltas do calendário. Só sugere se houver ponto no período.
   const faltasSugeridas = temPonto ? assid.faltas : 0;
   useEffect(() => {
     if (isNew && !faltasManual && pontoCarregado) setDiasFaltas(String(faltasSugeridas));
@@ -324,7 +330,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
         numeroRecibo, entidadeId,
         processos: linkedProcessos.map(p => ({ processoId: p.processoId, valor: p.valor, cobreTSUPatronal: p.cobreTSUPatronal })),
         periodoInicio, periodoFim,
-        diasUteis: Number(diasUteis), diasFaltas: faltas,
+        diasUteis: Number(diasUteis), diasFaltas: faltas, diasFaltasJustificadas: faltasJustificadas,
         bolsaMensal: mensal,
         taxaTSUPatronal: TSU_PATRONAL, taxaTSUTrabalhador: TSU_TRABALHADOR,
         subsidioRefeicaoDia: subRef,
@@ -409,7 +415,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
           <Input type="number" step="0.01" min="0" value={subRefDia} onChange={e => setSubRefDia(e.target.value)} />
         </div>
         <div>
-          <label className="block text-xs font-medium text-ink-soft mb-1">Dias de falta</label>
+          <label className="block text-xs font-medium text-ink-soft mb-1">Faltas injustificadas</label>
           <Input type="number" min="0" value={diasFaltas}
             onChange={e => { setDiasFaltas(e.target.value); setFaltasManual(true); }} />
           {isNew && (
@@ -429,6 +435,11 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
                 repor do ponto ({faltasSugeridas})
               </button>
             ) : null
+          )}
+          {faltasJustificadas > 0 && (
+            <p className="text-[0.7rem] text-ink-soft mt-1">
+              + {faltasJustificadas} justificada(s): recebe bolsa, sem subsídio de refeição
+            </p>
           )}
         </div>
         <div>

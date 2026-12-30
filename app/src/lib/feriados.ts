@@ -60,7 +60,7 @@ export function nomeFeriado(iso: string): string | null {
   return feriadosNacionais(ano).get(iso) ?? null;
 }
 
-export type EstadoDia = 'completo' | 'incompleto' | 'falta' | 'feriado' | 'fechada' | 'fds' | 'futuro';
+export type EstadoDia = 'completo' | 'incompleto' | 'falta' | 'falta_justificada' | 'feriado' | 'fechada' | 'fds' | 'futuro';
 
 /**
  * Classifica um dia de assiduidade com a mesma prioridade usada no calendário.
@@ -68,27 +68,28 @@ export type EstadoDia = 'completo' | 'incompleto' | 'falta' | 'feriado' | 'fecha
  */
 export function estadoDoDia(opts: {
   iso: string; dow: number; temEntrada: boolean; temSaida: boolean;
-  feriado: boolean; fechada: boolean; hojeISO: string;
+  feriado: boolean; fechada: boolean; faltaJustificada: boolean; hojeISO: string;
 }): EstadoDia {
-  const { iso, dow, temEntrada, temSaida, feriado, fechada, hojeISO } = opts;
+  const { iso, dow, temEntrada, temSaida, feriado, fechada, faltaJustificada, hojeISO } = opts;
   if (temEntrada && temSaida) return 'completo';
   if (temEntrada) return 'incompleto';
   if (feriado) return 'feriado';
   if (dow === 0 || dow === 6) return 'fds';
   if (fechada) return 'fechada';
+  if (faltaJustificada) return 'falta_justificada';
   if (iso > hojeISO) return 'futuro';
   return 'falta';
 }
 
 /**
  * Conta a assiduidade de um período com a mesma lógica do calendário.
- * `presentes` = dias com entrada; `fechadas` = dias de sede fechada.
+ * `presentes` = dias com entrada; `fechadas` = sede fechada; `justificadas` = faltas justificadas.
  */
 export function contarAssiduidade(
   inicioISO: string, fimISO: string,
-  presentes: Set<string>, fechadas: Set<string>, hojeISO: string,
-): { presentes: number; faltas: number; feriados: number; fechadas: number } {
-  const vazio = { presentes: 0, faltas: 0, feriados: 0, fechadas: 0 };
+  presentes: Set<string>, fechadas: Set<string>, justificadas: Set<string>, hojeISO: string,
+): { presentes: number; faltas: number; faltasJustificadas: number; feriados: number; fechadas: number } {
+  const vazio = { presentes: 0, faltas: 0, faltasJustificadas: 0, feriados: 0, fechadas: 0 };
   if (!inicioISO || !fimISO) return vazio;
   const start = new Date(inicioISO + 'T00:00:00');
   const end = new Date(fimISO + 'T00:00:00');
@@ -97,21 +98,22 @@ export function contarAssiduidade(
   for (let a = start.getFullYear(); a <= end.getFullYear(); a++) {
     feriadosNacionais(a).forEach((_, k) => feriadosSet.add(k));
   }
-  let p = 0, f = 0, fer = 0, fec = 0;
+  let p = 0, f = 0, fj = 0, fer = 0, fec = 0;
   const d = new Date(start);
   while (d <= end) {
     const iso = ymd(d);
     const estado = estadoDoDia({
       iso, dow: d.getDay(), temEntrada: presentes.has(iso), temSaida: false,
-      feriado: feriadosSet.has(iso), fechada: fechadas.has(iso), hojeISO,
+      feriado: feriadosSet.has(iso), fechada: fechadas.has(iso), faltaJustificada: justificadas.has(iso), hojeISO,
     });
     if (estado === 'completo' || estado === 'incompleto') p++;
     else if (estado === 'falta') f++;
+    else if (estado === 'falta_justificada') fj++;
     else if (estado === 'feriado') fer++;
     else if (estado === 'fechada') fec++;
     d.setDate(d.getDate() + 1);
   }
-  return { presentes: p, faltas: f, feriados: fer, fechadas: fec };
+  return { presentes: p, faltas: f, faltasJustificadas: fj, feriados: fer, fechadas: fec };
 }
 
 /**
