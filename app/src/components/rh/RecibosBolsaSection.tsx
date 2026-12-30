@@ -99,15 +99,20 @@ export function RecibosBolsaSection({ entidadeId, processos, readonly }: Props) 
                 </div>
                 {r.reciboProcessos && r.reciboProcessos.length > 0 && (
                   <div className="text-[0.65rem] text-ink-soft mt-0.5 flex flex-wrap gap-1">
-                    {r.reciboProcessos.map(rp => {
-                      const ce = Number(r.custoEntidade) || 0;
-                      const pct = ce > 0 ? Math.round(Number(rp.valor) / ce * 100) : null;
-                      return (
-                        <span key={rp.eventoId} className="bg-surface-alt px-1.5 py-0.5 rounded">
-                          {rp.evento?.nome} ({pct !== null ? `${pct}% · ` : ''}{fmtEuro(rp.valor)})
-                        </span>
-                      );
-                    })}
+                    {(() => {
+                      const base = (Number(r.bolsaBruta) || 0) + (Number(r.subsidioRefeicao) || 0);
+                      const tsu = Number(r.valorTSUPatronal) || 0;
+                      const nCob = r.reciboProcessos!.filter(x => x.cobreTSUPatronal).length;
+                      return r.reciboProcessos!.map(rp => {
+                        const sh = rp.cobreTSUPatronal && nCob > 0 ? tsu / nCob : 0;
+                        const pct = base > 0 ? Math.round((Number(rp.valor) - sh) / base * 100) : null;
+                        return (
+                          <span key={rp.eventoId} className="bg-surface-alt px-1.5 py-0.5 rounded">
+                            {rp.evento?.nome} ({pct !== null ? `${pct}% · ` : ''}{fmtEuro(rp.valor)})
+                          </span>
+                        );
+                      });
+                    })()}
                   </div>
                 )}
               </div>
@@ -182,12 +187,20 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const [loaded, setLoaded] = useState(false);
 
   const [linkedProcessos, setLinkedProcessos] = useState<ProcessoLink[]>(() => {
-    const ce = Number(editing?.custoEntidade) || 0; // base para reconverter euros → %
-    return editing?.reciboProcessos?.map(rp => ({
-      processoId: rp.eventoId,
-      pct: ce > 0 ? +(Number(rp.valor) / ce * 100).toFixed(2) : 100,
-      cobreTSUPatronal: !!rp.cobreTSUPatronal,
-    })) || [];
+    // A % é sobre a bolsa sem TSU patronal (bolsa bruta + subsídio de refeição).
+    // A TSU patronal foi injetada no euro dos apoios que a cobrem, por isso retira-se para reconverter.
+    const rows = editing?.reciboProcessos || [];
+    const base = (Number(editing?.bolsaBruta) || 0) + (Number(editing?.subsidioRefeicao) || 0);
+    const tsu = Number(editing?.valorTSUPatronal) || 0;
+    const nCobrem = rows.filter(rp => rp.cobreTSUPatronal).length;
+    return rows.map(rp => {
+      const shareTSU = rp.cobreTSUPatronal && nCobrem > 0 ? tsu / nCobrem : 0;
+      return {
+        processoId: rp.eventoId,
+        pct: base > 0 ? +(((Number(rp.valor) - shareTSU) / base) * 100).toFixed(2) : 100,
+        cobreTSUPatronal: !!rp.cobreTSUPatronal,
+      };
+    });
   });
   const [addProcessoId, setAddProcessoId] = useState('');
 
@@ -300,8 +313,12 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const totalLiquido = +(bolsaBruta - valorTSUTrabalhador + subsidioRefeicao).toFixed(2);
   const custoEntidade = +(bolsaBruta + valorTSUPatronal + subsidioRefeicao).toFixed(2);
 
-  // A percentagem é sobre o custo total da entidade; o euro é derivado daqui.
-  const valorDoProcesso = (pct: number) => +((pct / 100) * custoEntidade).toFixed(2);
+  // A percentagem é sobre a bolsa SEM TSU patronal (bolsa bruta + subsídio de refeição).
+  const baseProcessos = +(bolsaBruta + subsidioRefeicao).toFixed(2);
+  // A TSU patronal fica por fora: reparte-se por igual pelos apoios que a cobrem (tipicamente um só a 100%).
+  const nCobrem = linkedProcessos.filter(p => p.cobreTSUPatronal).length;
+  const shareTSU = (p: ProcessoLink) => p.cobreTSUPatronal && nCobrem > 0 ? +(valorTSUPatronal / nCobrem).toFixed(2) : 0;
+  const valorDoProcesso = (p: ProcessoLink) => +((p.pct / 100) * baseProcessos + shareTSU(p)).toFixed(2);
 
   function addProcesso() {
     const pid = Number(addProcessoId);
@@ -336,7 +353,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
     try {
       const body = {
         numeroRecibo, entidadeId,
-        processos: linkedProcessos.map(p => ({ processoId: p.processoId, valor: valorDoProcesso(p.pct), cobreTSUPatronal: p.cobreTSUPatronal })),
+        processos: linkedProcessos.map(p => ({ processoId: p.processoId, valor: valorDoProcesso(p), cobreTSUPatronal: p.cobreTSUPatronal })),
         periodoInicio, periodoFim,
         diasUteis: Number(diasUteis), diasFaltas: faltas, diasFaltasJustificadas: faltasJustificadas,
         bolsaMensal: mensal,
@@ -503,21 +520,34 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
                   <Input type="number" step="1" min="0" max="100" className="w-16 text-right text-sm"
                     value={lp.pct} onChange={e => updateProcessoPct(lp.processoId, Number(e.target.value))} />
                   <span className="text-xs text-ink-soft">%</span>
-                  <span className="text-xs text-ink-soft font-mono w-20 text-right">{fmtEuro(valorDoProcesso(lp.pct))}</span>
+                  <span className="text-xs text-ink-soft font-mono w-20 text-right" title={shareTSU(lp) > 0 ? `inclui ${fmtEuro(shareTSU(lp))} de TSU patronal` : undefined}>
+                    {fmtEuro(valorDoProcesso(lp))}{shareTSU(lp) > 0 ? '*' : ''}
+                  </span>
                   <button onClick={() => removeProcesso(lp.processoId)} className="p-0.5 text-ink-soft hover:text-bad-ink rounded">
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               );
             })}
-            {linkedProcessos.length > 1 && (() => {
+            {(() => {
               const somaPct = linkedProcessos.reduce((s, p) => s + (Number(p.pct) || 0), 0);
               const okTotal = Math.abs(somaPct - 100) < 0.01;
+              const tsuSemCobertura = valorTSUPatronal > 0 && nCobrem === 0;
               return (
-                <div className={`flex items-center justify-end gap-2 px-2 text-xs ${okTotal ? 'text-ink-soft' : 'text-bad-ink'}`}>
-                  <span>Total: {somaPct.toFixed(0)}%</span>
-                  <span className="font-mono">{fmtEuro(linkedProcessos.reduce((s, p) => s + valorDoProcesso(p.pct), 0))}</span>
-                  {!okTotal && <span>(não soma 100%)</span>}
+                <div className="flex flex-col gap-0.5 px-2 text-xs">
+                  {linkedProcessos.length > 1 && (
+                    <div className={`flex items-center justify-end gap-2 ${okTotal ? 'text-ink-soft' : 'text-bad-ink'}`}>
+                      <span>Total: {somaPct.toFixed(0)}% da bolsa</span>
+                      <span className="font-mono">{fmtEuro(linkedProcessos.reduce((s, p) => s + valorDoProcesso(p), 0))}</span>
+                      {!okTotal && <span>(não soma 100%)</span>}
+                    </div>
+                  )}
+                  {tsuSemCobertura && (
+                    <div className="text-bad-ink text-right">Nenhum apoio cobre a TSU patronal ({fmtEuro(valorTSUPatronal)}) — marca o visto num deles.</div>
+                  )}
+                  {shareTSU(linkedProcessos.find(p => p.cobreTSUPatronal) || { pct: 0, cobreTSUPatronal: false, processoId: 0 }) > 0 && (
+                    <div className="text-ink-soft text-right">* inclui a TSU patronal ({fmtEuro(valorTSUPatronal)}).</div>
+                  )}
                 </div>
               );
             })()}
