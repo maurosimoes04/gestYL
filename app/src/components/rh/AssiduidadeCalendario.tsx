@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, MapPin, Pencil, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, MapPin, Pencil, Trash2, Building2 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -20,6 +20,8 @@ interface Registo {
   manual?: boolean;
 }
 
+interface Encerramento { id: number; data: string; descricao: string | null; }
+
 const DIAS_SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
@@ -36,7 +38,7 @@ function fmtHoras(min: number): string {
   return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
 }
 
-type EstadoDia = 'completo' | 'incompleto' | 'falta' | 'feriado' | 'fds' | 'futuro' | 'vazio';
+type EstadoDia = 'completo' | 'incompleto' | 'falta' | 'feriado' | 'fechada' | 'fds' | 'futuro' | 'vazio';
 
 export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: number; readonly?: boolean }) {
   const { toast } = useToast();
@@ -44,13 +46,20 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
   const [ano, setAno] = useState(hoje.getFullYear());
   const [mes, setMes] = useState(hoje.getMonth() + 1); // 1-12
   const [registos, setRegistos] = useState<Registo[]>([]);
+  const [encerramentos, setEncerramentos] = useState<Encerramento[]>([]);
   const [loading, setLoading] = useState(true);
-  const [editDia, setEditDia] = useState<{ iso: string; registo: Registo | null } | null>(null);
+  const [editDia, setEditDia] = useState<{ iso: string; registo: Registo | null; encerramento: Encerramento | null } | null>(null);
 
   async function reload() {
     setLoading(true);
-    try { setRegistos(await apiGet<Registo[]>(`/ponto/registos?entidadeId=${entidadeId}&mes=${mes}&ano=${ano}`)); }
-    catch { setRegistos([]); }
+    try {
+      const [regs, enc] = await Promise.all([
+        apiGet<Registo[]>(`/ponto/registos?entidadeId=${entidadeId}&mes=${mes}&ano=${ano}`),
+        apiGet<Encerramento[]>(`/encerramentos?mes=${mes}&ano=${ano}`).catch(() => []),
+      ]);
+      setRegistos(regs);
+      setEncerramentos(enc);
+    } catch { setRegistos([]); setEncerramentos([]); }
     finally { setLoading(false); }
   }
   useEffect(() => { reload(); }, [entidadeId, mes, ano]);
@@ -62,38 +71,46 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
     for (const r of registos) m.set(String(r.data).slice(0, 10), r);
     return m;
   }, [registos]);
+  const fechadasPorDia = useMemo(() => {
+    const m = new Map<string, Encerramento>();
+    for (const e of encerramentos) m.set(String(e.data).slice(0, 10), e);
+    return m;
+  }, [encerramentos]);
 
   const diasNoMes = new Date(ano, mes, 0).getDate();
   const primeiroDiaSemana = (new Date(ano, mes - 1, 1).getDay() + 6) % 7; // 0 = segunda
 
   const celulas = useMemo(() => {
-    const arr: Array<{ iso: string; dia: number; estado: EstadoDia; registo: Registo | null } | null> = [];
+    const arr: Array<{ iso: string; dia: number; estado: EstadoDia; registo: Registo | null; encerramento: Encerramento | null } | null> = [];
     for (let i = 0; i < primeiroDiaSemana; i++) arr.push(null);
     for (let dia = 1; dia <= diasNoMes; dia++) {
       const iso = `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
       const dow = new Date(ano, mes - 1, dia).getDay(); // 0=dom
       const reg = porDia.get(iso) || null;
+      const fechada = fechadasPorDia.get(iso) || null;
       let estado: EstadoDia;
       if (reg?.horaEntrada && reg?.horaSaida) estado = 'completo';
       else if (reg?.horaEntrada) estado = 'incompleto';
       else if (feriados.has(iso)) estado = 'feriado';
       else if (dow === 0 || dow === 6) estado = 'fds';
+      else if (fechada) estado = 'fechada';
       else if (iso > hojeIso) estado = 'futuro';
       else estado = 'falta';
-      arr.push({ iso, dia, estado, registo: reg });
+      arr.push({ iso, dia, estado, registo: reg, encerramento: fechada });
     }
     return arr;
-  }, [primeiroDiaSemana, diasNoMes, ano, mes, porDia, feriados, hojeIso]);
+  }, [primeiroDiaSemana, diasNoMes, ano, mes, porDia, fechadasPorDia, feriados, hojeIso]);
 
   const resumo = useMemo(() => {
-    let presentes = 0, faltas = 0, feriadosUteis = 0, totalMin = 0;
+    let presentes = 0, faltas = 0, feriadosUteis = 0, fechadas = 0, totalMin = 0;
     for (const c of celulas) {
       if (!c) continue;
       if (c.estado === 'completo' || c.estado === 'incompleto') { presentes++; totalMin += c.registo ? minutosDe(c.registo) : 0; }
       else if (c.estado === 'falta') faltas++;
       else if (c.estado === 'feriado') feriadosUteis++;
+      else if (c.estado === 'fechada') fechadas++;
     }
-    return { presentes, faltas, feriadosUteis, totalMin };
+    return { presentes, faltas, feriadosUteis, fechadas, totalMin };
   }, [celulas]);
 
   function mudarMes(delta: number) {
@@ -107,6 +124,7 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
     incompleto: 'bg-accent-soft text-accent-ink border-accent/30',
     falta: 'bg-bad-soft text-bad-ink border-bad/30',
     feriado: 'bg-brand-soft text-brand border-brand/20',
+    fechada: 'bg-info-soft text-info-ink border-info/30',
     fds: 'bg-surface-alt text-ink-muted border-transparent',
     futuro: 'bg-white text-ink-muted border-line',
     vazio: '',
@@ -144,17 +162,18 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
               const feriadoNome = c.estado === 'feriado' ? (nomeFeriado(c.iso) || 'Feriado') : null;
               const mins = c.registo ? minutosDe(c.registo) : 0;
               const temLoc = !!(c.registo?.entradaLat || c.registo?.saidaLat);
-              const clicavel = !readonly && c.estado !== 'fds' && c.estado !== 'futuro';
+              const clicavel = !readonly && c.estado !== 'fds';
               return (
                 <button key={c.iso} type="button" disabled={!clicavel}
-                  onClick={() => clicavel && setEditDia({ iso: c.iso, registo: c.registo })}
-                  title={feriadoNome || (c.registo?.observacoes || undefined) || (clicavel ? 'Marcar / editar' : undefined)}
+                  onClick={() => clicavel && setEditDia({ iso: c.iso, registo: c.registo, encerramento: c.encerramento })}
+                  title={feriadoNome || c.encerramento?.descricao || (c.registo?.observacoes || undefined) || (clicavel ? 'Marcar / editar' : undefined)}
                   className={`relative aspect-square rounded-lg border p-1 flex flex-col items-center justify-center text-center overflow-hidden transition-all
                     ${estiloEstado[c.estado]} ${clicavel ? 'hover:brightness-95 hover:shadow-sm cursor-pointer active:scale-95' : 'cursor-default'}`}>
                   <span className="text-xs font-semibold leading-none">{c.dia}</span>
                   {c.estado === 'completo' && <span className="font-mono text-[0.6rem] leading-tight mt-0.5">{fmtHoras(mins)}</span>}
                   {c.estado === 'incompleto' && <span className="text-[0.55rem] leading-tight mt-0.5">entrada</span>}
                   {c.estado === 'falta' && <span className="text-[0.55rem] leading-tight mt-0.5">falta</span>}
+                  {c.estado === 'fechada' && <span className="text-[0.5rem] leading-tight mt-0.5">sede fechada</span>}
                   {feriadoNome && <span className="text-[0.5rem] leading-tight mt-0.5 line-clamp-2">{feriadoNome}</span>}
                   <span className="absolute top-0.5 right-0.5 flex gap-0.5">
                     {c.registo?.manual && <Pencil className="w-2.5 h-2.5 opacity-60" />}
@@ -171,6 +190,7 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
             <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded bg-accent-soft border border-accent/30 inline-block" /> sem saída</span>
             <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded bg-bad-soft border border-bad/30 inline-block" /> falta</span>
             <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded bg-brand-soft border border-brand/20 inline-block" /> feriado</span>
+            <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded bg-info-soft border border-info/30 inline-block" /> sede fechada</span>
             <span className="flex items-center gap-1"><MapPin className="w-2.5 h-2.5" /> com localização</span>
             <span className="flex items-center gap-1"><Pencil className="w-2.5 h-2.5" /> manual</span>
           </div>
@@ -180,6 +200,7 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
             <span className="text-good-ink">{resumo.presentes} presente(s)</span>
             {resumo.faltas > 0 && <span className="text-bad-ink">{resumo.faltas} falta(s)</span>}
             {resumo.feriadosUteis > 0 && <span className="text-brand">{resumo.feriadosUteis} feriado(s)</span>}
+            {resumo.fechadas > 0 && <span className="text-info-ink">{resumo.fechadas} sede fechada</span>}
             <span className="text-ink font-mono ml-auto">{fmtHoras(resumo.totalMin) || '0h00'}</span>
           </div>
         </>
@@ -190,6 +211,7 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
           entidadeId={entidadeId}
           iso={editDia.iso}
           registo={editDia.registo}
+          encerramento={editDia.encerramento}
           onClose={() => setEditDia(null)}
           onSaved={() => { setEditDia(null); reload(); }}
           onError={(m) => toast(m, 'error')}
@@ -203,10 +225,11 @@ function mapsUrl(lat: number, lng: number) {
   return `https://www.google.com/maps?q=${lat},${lng}`;
 }
 
-function EditarDiaModal({ entidadeId, iso, registo, onClose, onSaved, onError }: {
+function EditarDiaModal({ entidadeId, iso, registo, encerramento, onClose, onSaved, onError }: {
   entidadeId: number;
   iso: string;
   registo: Registo | null;
+  encerramento: Encerramento | null;
   onClose: () => void;
   onSaved: () => void;
   onError: (m: string) => void;
@@ -246,6 +269,42 @@ function EditarDiaModal({ entidadeId, iso, registo, onClose, onSaved, onError }:
     finally { setSaving(false); }
   }
 
+  async function marcarFechada() {
+    setSaving(true);
+    try { await apiPost('/encerramentos', { data: iso }); onSaved(); }
+    catch (e: any) { onError(e.message || 'Erro ao marcar'); }
+    finally { setSaving(false); }
+  }
+
+  async function reabrir() {
+    if (!encerramento) return;
+    setSaving(true);
+    try { await apiDel(`/encerramentos/${encerramento.id}`); onSaved(); }
+    catch (e: any) { onError(e.message || 'Erro ao reabrir'); }
+    finally { setSaving(false); }
+  }
+
+  // Dia de sede fechada: vista dedicada (pago, sem subsídio de refeição; aplica-se a todos).
+  if (encerramento) {
+    return (
+      <Modal open onClose={onClose} size="sm" title={<span className="capitalize">{dataLabel}</span>}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={onClose}>Fechar</Button>
+            <Button onClick={reabrir} disabled={saving} className="text-bad-ink">{saving ? '…' : 'Reabrir (remover)'}</Button>
+          </div>
+        }>
+        <div className="flex items-start gap-2 rounded-xl bg-info-soft text-info-ink px-3 py-2 text-sm">
+          <Building2 className="w-4 h-4 mt-0.5 shrink-0" />
+          <div>
+            <p className="font-semibold">Sede fechada neste dia</p>
+            <p className="text-xs mt-0.5">Conta como dia pago (não é falta), mas sem subsídio de refeição. Aplica-se a todas as pessoas.</p>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal open onClose={onClose} size="sm" title={<span className="capitalize">{dataLabel}</span>}
       footer={
@@ -273,6 +332,16 @@ function EditarDiaModal({ entidadeId, iso, registo, onClose, onSaved, onError }:
           <Input value={obs} onChange={e => setObs(e.target.value)} placeholder="ex.: esqueceu-se de picar" />
         </div>
       </div>
+
+      {!registo && (
+        <div className="mt-4 pt-3 border-t border-line-soft">
+          <button type="button" onClick={marcarFechada} disabled={saving}
+            className="flex items-center gap-1.5 text-xs text-info-ink hover:underline disabled:opacity-50">
+            <Building2 className="w-3.5 h-3.5" /> Marcar como sede fechada (aplica-se a todos)
+          </button>
+          <p className="text-[0.7rem] text-ink-soft mt-1">Dia pago, mas sem subsídio de refeição.</p>
+        </div>
+      )}
 
       {registo && (registo.entradaLat || registo.saidaLat) && (
         <div className="mt-4 text-xs text-ink-soft space-y-1">

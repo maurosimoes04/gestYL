@@ -166,6 +166,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const [faltasManual, setFaltasManual] = useState(!isNew); // idem para as faltas
   const [diasPresentes, setDiasPresentes] = useState<number | null>(null); // dias com registo de ponto no período
   const [pontoCarregado, setPontoCarregado] = useState(false);
+  const [encerramentos, setEncerramentos] = useState<Set<string>>(new Set()); // dias de sede fechada no período
   const [bolsaMensal, setBolsaMensal] = useState(editing ? String(Number(editing.bolsaMensal)) : '');
   const [subRefDia, setSubRefDia] = useState(editing ? String(Number(editing.subsidioRefeicaoDia)) : '');
   const [observacoes, setObservacoes] = useState(editing?.observacoes || '');
@@ -228,11 +229,22 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
     return () => { cancel = true; };
   }, [periodoInicio, periodoFim, entidadeId, isNew]);
 
+  // Dias de sede fechada no período (pagos, mas sem subsídio de refeição — como feriados).
+  useEffect(() => {
+    if (!periodoInicio || !periodoFim) return;
+    let cancel = false;
+    apiGet<Array<{ data: string }>>(`/encerramentos?inicio=${periodoInicio}&fim=${periodoFim}`)
+      .then(list => { if (!cancel) setEncerramentos(new Set((list || []).map(e => String(e.data).slice(0, 10)))); })
+      .catch(() => { if (!cancel) setEncerramentos(new Set()); });
+    return () => { cancel = true; };
+  }, [periodoInicio, periodoFim]);
+
   const faltas = Number(diasFaltas) || 0;
   const mensal = Number(bolsaMensal) || 0;
   const subRef = Number(subRefDia) || 0;
 
-  const diasUteisPeriodo = contarDiasUteis(periodoInicio, periodoFim);
+  const diasUteisPeriodo = contarDiasUteis(periodoInicio, periodoFim, encerramentos);
+  const encerramentosUteis = contarDiasUteis(periodoInicio, periodoFim) - diasUteisPeriodo;
 
   // Faltas sugeridas pelo ponto: dias de semana do período − dias com presença.
   // Só sugere se houver registos de ponto no período (senão assume 0 e fica ao critério do utilizador).
@@ -429,6 +441,11 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
               onClick={() => setDiasUteisManual(false)}>
               repor automático ({diasUteisSugerido})
             </button>
+          )}
+          {encerramentosUteis > 0 && (
+            <p className="text-[0.7rem] text-info-ink mt-1">
+              exclui {encerramentosUteis} dia(s) de sede fechada (sem subsídio de refeição)
+            </p>
           )}
         </div>
       </div>

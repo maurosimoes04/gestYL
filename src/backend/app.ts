@@ -184,6 +184,8 @@ const pontoRoutes = require('./routes/ponto').default;
 app.use('/ponto/registos', auditRoutes('ponto'), pontoRoutes);
 const reciboBolsaRoutes = require('./routes/reciboBolsa').default;
 app.use('/recibos-bolsa', auditRoutes('reciboBolsa'), reciboBolsaRoutes);
+const encerramentoRoutes = require('./routes/encerramento').default;
+app.use('/encerramentos', auditRoutes('encerramento'), encerramentoRoutes);
 
 // Error handler global — captura erros de multer e outros middlewares
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

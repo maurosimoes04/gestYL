@@ -110,6 +110,16 @@ model Documento {
 }
 
 /// Registo diário de ponto (entrada/saída) para pessoas internas.
+// Dias em que a sede encerrou (aplica-se a todos): pago, mas sem subsídio de refeição.
+model EncerramentoSede {
+  id        Int      @id @default(autoincrement())
+  data      DateTime @unique @db.Date
+  descricao String?
+  createdAt DateTime @default(now())
+
+  @@map("encerramentos_sede")
+}
+
 model RegistoPonto {
   id            Int       @id @default(autoincrement())
   entidadeId    Int

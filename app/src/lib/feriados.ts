@@ -60,8 +60,11 @@ export function nomeFeriado(iso: string): string | null {
   return feriadosNacionais(ano).get(iso) ?? null;
 }
 
-/** Conta dias úteis (seg–sex, excluindo feriados nacionais) entre duas datas ISO (inclusive). */
-export function contarDiasUteis(inicioISO: string, fimISO: string): number {
+/**
+ * Conta dias úteis (seg–sex, excluindo feriados nacionais) entre duas datas ISO (inclusive).
+ * `extraExcluidos` permite excluir dias adicionais (ex.: encerramentos da sede).
+ */
+export function contarDiasUteis(inicioISO: string, fimISO: string, extraExcluidos?: Set<string>): number {
   if (!inicioISO || !fimISO) return 0;
   const start = new Date(inicioISO + 'T00:00:00');
   const end = new Date(fimISO + 'T00:00:00');
@@ -74,7 +77,8 @@ export function contarDiasUteis(inicioISO: string, fimISO: string): number {
   const d = new Date(start);
   while (d <= end) {
     const wd = d.getDay();
-    if (wd !== 0 && wd !== 6 && !feriados.has(ymd(d))) n++;
+    const key = ymd(d);
+    if (wd !== 0 && wd !== 6 && !feriados.has(key) && !extraExcluidos?.has(key)) n++;
     d.setDate(d.getDate() + 1);
   }
   return n;
