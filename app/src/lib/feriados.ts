@@ -60,6 +60,60 @@ export function nomeFeriado(iso: string): string | null {
   return feriadosNacionais(ano).get(iso) ?? null;
 }
 
+export type EstadoDia = 'completo' | 'incompleto' | 'falta' | 'feriado' | 'fechada' | 'fds' | 'futuro';
+
+/**
+ * Classifica um dia de assiduidade com a mesma prioridade usada no calendário.
+ * Fonte única de verdade, partilhada entre o calendário e o recibo.
+ */
+export function estadoDoDia(opts: {
+  iso: string; dow: number; temEntrada: boolean; temSaida: boolean;
+  feriado: boolean; fechada: boolean; hojeISO: string;
+}): EstadoDia {
+  const { iso, dow, temEntrada, temSaida, feriado, fechada, hojeISO } = opts;
+  if (temEntrada && temSaida) return 'completo';
+  if (temEntrada) return 'incompleto';
+  if (feriado) return 'feriado';
+  if (dow === 0 || dow === 6) return 'fds';
+  if (fechada) return 'fechada';
+  if (iso > hojeISO) return 'futuro';
+  return 'falta';
+}
+
+/**
+ * Conta a assiduidade de um período com a mesma lógica do calendário.
+ * `presentes` = dias com entrada; `fechadas` = dias de sede fechada.
+ */
+export function contarAssiduidade(
+  inicioISO: string, fimISO: string,
+  presentes: Set<string>, fechadas: Set<string>, hojeISO: string,
+): { presentes: number; faltas: number; feriados: number; fechadas: number } {
+  const vazio = { presentes: 0, faltas: 0, feriados: 0, fechadas: 0 };
+  if (!inicioISO || !fimISO) return vazio;
+  const start = new Date(inicioISO + 'T00:00:00');
+  const end = new Date(fimISO + 'T00:00:00');
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) return vazio;
+  const feriadosSet = new Set<string>();
+  for (let a = start.getFullYear(); a <= end.getFullYear(); a++) {
+    feriadosNacionais(a).forEach((_, k) => feriadosSet.add(k));
+  }
+  let p = 0, f = 0, fer = 0, fec = 0;
+  const d = new Date(start);
+  while (d <= end) {
+    const iso = ymd(d);
+    const estado = estadoDoDia({
+      iso, dow: d.getDay(), temEntrada: presentes.has(iso), temSaida: false,
+      feriado: feriadosSet.has(iso), fechada: fechadas.has(iso), hojeISO,
+    });
+    if (estado === 'completo' || estado === 'incompleto') p++;
+    else if (estado === 'falta') f++;
+    else if (estado === 'feriado') fer++;
+    else if (estado === 'fechada') fec++;
+    d.setDate(d.getDate() + 1);
+  }
+  return { presentes: p, faltas: f, feriados: fer, fechadas: fec };
+}
+
 /**
  * Conta dias úteis (seg–sex, excluindo feriados nacionais) entre duas datas ISO (inclusive).
  * `extraExcluidos` permite excluir dias adicionais (ex.: encerramentos da sede).

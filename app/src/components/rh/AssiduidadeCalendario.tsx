@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { apiDel, apiGet, apiPost } from '@/lib/api';
 import { useToast } from '@/contexts/ToastContext';
-import { feriadosNacionais, nomeFeriado, ymd } from '@/lib/feriados';
+import { estadoDoDia, feriadosNacionais, nomeFeriado, ymd } from '@/lib/feriados';
 
 interface Registo {
   id: number;
@@ -88,14 +88,10 @@ export function AssiduidadeCalendario({ entidadeId, readonly }: { entidadeId: nu
       const dow = new Date(ano, mes - 1, dia).getDay(); // 0=dom
       const reg = porDia.get(iso) || null;
       const fechada = fechadasPorDia.get(iso) || null;
-      let estado: EstadoDia;
-      if (reg?.horaEntrada && reg?.horaSaida) estado = 'completo';
-      else if (reg?.horaEntrada) estado = 'incompleto';
-      else if (feriados.has(iso)) estado = 'feriado';
-      else if (dow === 0 || dow === 6) estado = 'fds';
-      else if (fechada) estado = 'fechada';
-      else if (iso > hojeIso) estado = 'futuro';
-      else estado = 'falta';
+      const estado: EstadoDia = estadoDoDia({
+        iso, dow, temEntrada: !!reg?.horaEntrada, temSaida: !!reg?.horaSaida,
+        feriado: feriados.has(iso), fechada: !!fechada, hojeISO: hojeIso,
+      });
       arr.push({ iso, dia, estado, registo: reg, encerramento: fechada });
     }
     return arr;

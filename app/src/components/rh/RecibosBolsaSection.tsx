@@ -8,7 +8,7 @@ import { apiDel, apiGet, apiPost, apiPut } from '@/lib/api';
 import { fmtData, fmtEuro } from '@/lib/format';
 import { useToast } from '@/contexts/ToastContext';
 import { openProtected } from '@/lib/download';
-import { contarDiasUteis } from '@/lib/feriados';
+import { contarAssiduidade, contarDiasUteis, ymd } from '@/lib/feriados';
 import type { Processo, ReciboBolsa } from '@/lib/types';
 
 interface Props {
@@ -164,7 +164,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const [diasUteis, setDiasUteis] = useState(editing?.diasUteis?.toString() || '');
   const [diasUteisManual, setDiasUteisManual] = useState(!isNew); // em edição respeita o valor guardado
   const [faltasManual, setFaltasManual] = useState(!isNew); // idem para as faltas
-  const [diasPresentes, setDiasPresentes] = useState<number | null>(null); // dias com registo de ponto no período
+  const [presentesSet, setPresentesSet] = useState<Set<string>>(new Set()); // dias com entrada no período
   const [pontoCarregado, setPontoCarregado] = useState(false);
   const [encerramentos, setEncerramentos] = useState<Set<string>>(new Set()); // dias de sede fechada no período
   const [bolsaMensal, setBolsaMensal] = useState(editing ? String(Number(editing.bolsaMensal)) : '');
@@ -217,15 +217,16 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
     apiGet<any[]>(`/ponto/registos?entidadeId=${entidadeId}&mes=${mes}&ano=${ano}`)
       .then(regs => {
         if (cancel) return;
-        const presentes = (regs || []).filter(r => {
-          if (!r.horaEntrada) return false;
+        const set = new Set<string>();
+        for (const r of regs || []) {
+          if (!r.horaEntrada) continue;
           const dd = (typeof r.data === 'string' ? r.data : new Date(r.data).toISOString()).slice(0, 10);
-          return dd >= periodoInicio && dd <= periodoFim;
-        }).length;
-        setDiasPresentes(presentes);
+          if (dd >= periodoInicio && dd <= periodoFim) set.add(dd);
+        }
+        setPresentesSet(set);
         setPontoCarregado(true);
       })
-      .catch(() => { if (!cancel) { setDiasPresentes(null); setPontoCarregado(true); } });
+      .catch(() => { if (!cancel) { setPresentesSet(new Set()); setPontoCarregado(true); } });
     return () => { cancel = true; };
   }, [periodoInicio, periodoFim, entidadeId, isNew]);
 
@@ -246,16 +247,20 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const diasUteisPeriodo = contarDiasUteis(periodoInicio, periodoFim, encerramentos);
   const encerramentosUteis = contarDiasUteis(periodoInicio, periodoFim) - diasUteisPeriodo;
 
-  // Faltas sugeridas pelo ponto: dias de semana do período − dias com presença.
-  // Só sugere se houver registos de ponto no período (senão assume 0 e fica ao critério do utilizador).
-  const temPonto = pontoCarregado && diasPresentes !== null && diasPresentes > 0;
-  const faltasSugeridas = temPonto ? Math.max(0, diasUteisPeriodo - (diasPresentes as number)) : 0;
+  // Contagem com a MESMA lógica do calendário (ignora dias futuros, feriados e sede fechada).
+  const hojeISO = ymd(new Date());
+  const assid = contarAssiduidade(periodoInicio, periodoFim, presentesSet, encerramentos, hojeISO);
+  const temPonto = pontoCarregado && presentesSet.size > 0;
+
+  // Faltas sugeridas = faltas do calendário. Só sugere se houver registos de ponto no período.
+  const faltasSugeridas = temPonto ? assid.faltas : 0;
   useEffect(() => {
     if (isNew && !faltasManual && pontoCarregado) setDiasFaltas(String(faltasSugeridas));
   }, [faltasSugeridas, faltasManual, pontoCarregado, isNew]);
 
-  // Dias úteis automáticos (dias de semana do período − faltas), a não ser que escrito à mão.
-  const diasUteisSugerido = Math.max(0, diasUteisPeriodo - faltas);
+  // Dias úteis trabalhados (subsídio de refeição) = dias presentes do calendário;
+  // sem ponto, cai para dias úteis do período − faltas (editável).
+  const diasUteisSugerido = temPonto ? assid.presentes : Math.max(0, diasUteisPeriodo - faltas);
   useEffect(() => {
     if (!diasUteisManual) setDiasUteis(String(diasUteisSugerido));
   }, [diasUteisSugerido, diasUteisManual]);
@@ -413,7 +418,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
                 <p className="text-[0.7rem] text-ink-soft mt-1 italic">a ler ponto…</p>
               ) : temPonto ? (
                 <p className="text-[0.7rem] text-green-700 mt-1 flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" /> do ponto ({diasUteisPeriodo} dias úteis − {diasPresentes} presentes)
+                  <Sparkles className="w-3 h-3" /> do calendário ({assid.presentes} presente(s), {assid.faltas} falta(s))
                 </p>
               ) : (
                 <p className="text-[0.7rem] text-accent-ink mt-1">sem registos de ponto — confirma as faltas</p>
