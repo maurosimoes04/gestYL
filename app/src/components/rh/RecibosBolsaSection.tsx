@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, FileText, Trash2, Pencil, ExternalLink, X } from 'lucide-react';
+import { Plus, FileText, Trash2, Pencil, ExternalLink, X, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
@@ -18,6 +18,39 @@ interface Props {
 
 const TSU_PATRONAL = 0.2230;
 const TSU_TRABALHADOR = 0.11;
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/** Conta dias de semana (seg–sex) entre duas datas ISO (inclusive). */
+function contarDiasUteis(inicioISO: string, fimISO: string): number {
+  if (!inicioISO || !fimISO) return 0;
+  const start = new Date(inicioISO + 'T00:00:00');
+  const end = new Date(fimISO + 'T00:00:00');
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) return 0;
+  let n = 0;
+  const d = new Date(start);
+  while (d <= end) {
+    const wd = d.getDay();
+    if (wd !== 0 && wd !== 6) n++;
+    d.setDate(d.getDate() + 1);
+  }
+  return n;
+}
+
+/** 'YYYY-MM' → { inicio: 'YYYY-MM-01', fim: 'YYYY-MM-últimodia' } */
+function limitesDoMes(ym: string): { inicio: string; fim: string } {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m) return { inicio: '', fim: '' };
+  const ultimo = new Date(y, m, 0).getDate();
+  const mm = String(m).padStart(2, '0');
+  return { inicio: `${ym}-01`, fim: `${ym}-${String(ultimo).padStart(2, '0')}` };
+}
+
+function rotuloMes(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m) return '';
+  return `${MESES[m - 1]} de ${y}`;
+}
 
 export function RecibosBolsaSection({ entidadeId, processos, readonly }: Props) {
   const { toast, promise } = useToast();
@@ -120,7 +153,7 @@ export function RecibosBolsaSection({ entidadeId, processos, readonly }: Props) 
   );
 }
 
-interface ProcessoLink { processoId: number; valor: number; cobreTSUPatronal: boolean; }
+interface ProcessoLink { processoId: number; valor: number; cobreTSUPatronal: boolean; valorAuto?: boolean; }
 
 function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editing, onClose, onSaved }: {
   entidadeId: number;
@@ -133,11 +166,18 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const { toast } = useToast();
   const isNew = !editing;
 
+  // Mês de referência (YYYY-MM) — comanda as datas quando não se ajusta manualmente.
+  const mesInicial = editing?.periodoInicio?.slice(0, 7) || new Date().toISOString().slice(0, 7);
+  const [mesRef, setMesRef] = useState(mesInicial);
+  const [ajustarDatas, setAjustarDatas] = useState(false);
+
   const [numeroRecibo, setNumeroRecibo] = useState(editing?.numeroRecibo || '');
-  const [periodoInicio, setPeriodoInicio] = useState(editing?.periodoInicio?.slice(0, 10) || '');
-  const [periodoFim, setPeriodoFim] = useState(editing?.periodoFim?.slice(0, 10) || '');
-  const [diasUteis, setDiasUteis] = useState(editing?.diasUteis?.toString() || '');
+  const limIni = limitesDoMes(mesInicial);
+  const [periodoInicio, setPeriodoInicio] = useState(editing?.periodoInicio?.slice(0, 10) || limIni.inicio);
+  const [periodoFim, setPeriodoFim] = useState(editing?.periodoFim?.slice(0, 10) || limIni.fim);
   const [diasFaltas, setDiasFaltas] = useState(editing?.diasFaltas?.toString() || '0');
+  const [diasUteis, setDiasUteis] = useState(editing?.diasUteis?.toString() || '');
+  const [diasUteisManual, setDiasUteisManual] = useState(!isNew); // em edição respeita o valor guardado
   const [bolsaMensal, setBolsaMensal] = useState(editing ? String(Number(editing.bolsaMensal)) : '');
   const [subRefDia, setSubRefDia] = useState(editing ? String(Number(editing.subsidioRefeicaoDia)) : '');
   const [observacoes, setObservacoes] = useState(editing?.observacoes || '');
@@ -145,12 +185,12 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
-  // Multi-processo
   const [linkedProcessos, setLinkedProcessos] = useState<ProcessoLink[]>(
-    editing?.reciboProcessos?.map(rp => ({ processoId: rp.eventoId, valor: Number(rp.valor), cobreTSUPatronal: !!rp.cobreTSUPatronal })) || []
+    editing?.reciboProcessos?.map(rp => ({ processoId: rp.eventoId, valor: Number(rp.valor), cobreTSUPatronal: !!rp.cobreTSUPatronal, valorAuto: false })) || []
   );
   const [addProcessoId, setAddProcessoId] = useState('');
 
+  // Defaults do contrato (bolsa + sub. refeição) + nº recibo + auto-associar o subsídio da pessoa.
   useEffect(() => {
     if (isNew) {
       apiGet<{ numero: string }>('/recibos-bolsa/next-number').then(r => setNumeroRecibo(r.numero)).catch(() => {});
@@ -159,17 +199,37 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
         if (d.subsidioRefeicaoDia && !subRefDia) setSubRefDia(String(d.subsidioRefeicaoDia));
         setLoaded(true);
       }).catch(() => setLoaded(true));
+      // Se a pessoa tem exatamente um subsídio, associa-o automaticamente.
+      if (processos.length === 1) {
+        const anterior = recibosAnteriores.flatMap(r => r.reciboProcessos || []).find(rp => rp.eventoId === processos[0].id);
+        setLinkedProcessos([{ processoId: processos[0].id, valor: 0, cobreTSUPatronal: anterior?.cobreTSUPatronal ?? true, valorAuto: true }]);
+      }
     } else {
       setLoaded(true);
     }
   }, []);
 
-  const dias = Number(diasUteis) || 0;
+  // Mês → datas (enquanto não se ajusta manualmente).
+  useEffect(() => {
+    if (!ajustarDatas) {
+      const { inicio, fim } = limitesDoMes(mesRef);
+      if (inicio) { setPeriodoInicio(inicio); setPeriodoFim(fim); }
+    }
+  }, [mesRef, ajustarDatas]);
+
   const faltas = Number(diasFaltas) || 0;
   const mensal = Number(bolsaMensal) || 0;
   const subRef = Number(subRefDia) || 0;
 
-  // Dias corridos do período (para bolsa proporcional)
+  // Dias úteis automáticos (dias de semana do período − faltas), a não ser que escrito à mão.
+  const diasUteisSugerido = Math.max(0, contarDiasUteis(periodoInicio, periodoFim) - faltas);
+  useEffect(() => {
+    if (!diasUteisManual) setDiasUteis(String(diasUteisSugerido));
+  }, [diasUteisSugerido, diasUteisManual]);
+
+  const dias = Number(diasUteis) || 0;
+
+  // Dias corridos do período (para bolsa proporcional).
   const diasPeriodo = periodoInicio && periodoFim
     ? Math.round((new Date(periodoFim).getTime() - new Date(periodoInicio).getTime()) / 86400000) + 1
     : 30;
@@ -184,11 +244,19 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   const totalLiquido = +(bolsaBruta - valorTSUTrabalhador + subsidioRefeicao).toFixed(2);
   const custoEntidade = +(bolsaBruta + valorTSUPatronal + subsidioRefeicao).toFixed(2);
 
+  // Mantém o valor dos processos "automáticos" sincronizado com o custo da entidade.
+  useEffect(() => {
+    setLinkedProcessos(prev => {
+      if (!prev.some(p => p.valorAuto)) return prev;
+      return prev.map(p => p.valorAuto ? { ...p, valor: custoEntidade } : p);
+    });
+  }, [custoEntidade]);
+
   function addProcesso() {
     const pid = Number(addProcessoId);
     if (!pid || linkedProcessos.some(p => p.processoId === pid)) return;
     const anterior = recibosAnteriores.flatMap(r => r.reciboProcessos || []).find(rp => rp.eventoId === pid);
-    setLinkedProcessos([...linkedProcessos, { processoId: pid, valor: custoEntidade, cobreTSUPatronal: !!anterior?.cobreTSUPatronal }]);
+    setLinkedProcessos([...linkedProcessos, { processoId: pid, valor: custoEntidade, cobreTSUPatronal: !!anterior?.cobreTSUPatronal, valorAuto: true }]);
     setAddProcessoId('');
   }
 
@@ -197,7 +265,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
   }
 
   function updateProcessoValor(pid: number, val: number) {
-    setLinkedProcessos(linkedProcessos.map(p => p.processoId === pid ? { ...p, valor: val } : p));
+    setLinkedProcessos(linkedProcessos.map(p => p.processoId === pid ? { ...p, valor: val, valorAuto: false } : p));
   }
 
   function toggleCobreTSU(pid: number, v: boolean) {
@@ -215,7 +283,7 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
     try {
       const body = {
         numeroRecibo, entidadeId,
-        processos: linkedProcessos,
+        processos: linkedProcessos.map(p => ({ processoId: p.processoId, valor: p.valor, cobreTSUPatronal: p.cobreTSUPatronal })),
         periodoInicio, periodoFim,
         diasUteis: Number(diasUteis), diasFaltas: faltas,
         bolsaMensal: mensal,
@@ -237,18 +305,29 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
     finally { setSaving(false); }
   }
 
+  const lblMes = rotuloMes(mesRef);
+
   return (
     <Modal open onClose={onClose} title={isNew ? 'Novo Recibo de Bolsa' : `Editar Recibo ${editing!.numeroRecibo}`} size="lg"
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button onClick={submit} disabled={saving}>{saving ? 'A guardar…' : isNew ? 'Criar' : 'Guardar'}</Button>
+          <Button onClick={submit} disabled={saving}>{saving ? 'A guardar…' : isNew ? 'Criar recibo' : 'Guardar'}</Button>
         </div>
       }>
+      {/* 1 — Mês + estado */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-ink-soft mb-1">Nº Recibo *</label>
-          <Input value={numeroRecibo} onChange={e => setNumeroRecibo(e.target.value)} placeholder="1/2026" />
+          <label className="block text-xs font-medium text-ink-soft mb-1">Mês do recibo *</label>
+          <Input type="month" value={mesRef} onChange={e => { setMesRef(e.target.value); setAjustarDatas(false); }} />
+          {lblMes && !ajustarDatas && (
+            <p className="text-[0.7rem] text-ink-soft mt-1">
+              {fmtData(periodoInicio)} a {fmtData(periodoFim)} ·{' '}
+              <button type="button" className="text-brand hover:underline" onClick={() => setAjustarDatas(true)}>
+                ajustar datas (mês parcial)
+              </button>
+            </p>
+          )}
         </div>
         <div>
           <label className="block text-xs font-medium text-ink-soft mb-1">Estado</label>
@@ -258,29 +337,66 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
             <option value="Pago">Pago</option>
           </Select>
         </div>
+
+        {ajustarDatas && (
+          <>
+            <div>
+              <label className="block text-xs font-medium text-ink-soft mb-1">Período início *</label>
+              <Input type="date" value={periodoInicio} onChange={e => setPeriodoInicio(e.target.value)} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-ink-soft mb-1">Período fim *</label>
+              <Input type="date" value={periodoFim} onChange={e => setPeriodoFim(e.target.value)} />
+            </div>
+            <div className="sm:col-span-2 -mt-2">
+              <button type="button" className="text-[0.7rem] text-ink-soft hover:text-brand" onClick={() => setAjustarDatas(false)}>
+                ← voltar ao mês inteiro
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* 2 — Valores (do contrato) + assiduidade */}
+      <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div>
-          <label className="block text-xs font-medium text-ink-soft mb-1">Período início *</label>
-          <Input type="date" value={periodoInicio} onChange={e => setPeriodoInicio(e.target.value)} />
+          <label className="block text-xs font-medium text-ink-soft mb-1 flex items-center gap-1">
+            Bolsa mensal (€) * {!loaded && <span className="text-ink-soft italic">a carregar…</span>}
+          </label>
+          <Input type="number" step="0.01" min="0" value={bolsaMensal} onChange={e => setBolsaMensal(e.target.value)} />
         </div>
         <div>
-          <label className="block text-xs font-medium text-ink-soft mb-1">Período fim *</label>
-          <Input type="date" value={periodoFim} onChange={e => setPeriodoFim(e.target.value)} />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-ink-soft mb-1">Dias úteis trabalhados *</label>
-          <Input type="number" min="0" value={diasUteis} onChange={e => setDiasUteis(e.target.value)} />
+          <label className="block text-xs font-medium text-ink-soft mb-1">Sub. refeição / dia (€)</label>
+          <Input type="number" step="0.01" min="0" value={subRefDia} onChange={e => setSubRefDia(e.target.value)} />
         </div>
         <div>
           <label className="block text-xs font-medium text-ink-soft mb-1">Dias de falta</label>
           <Input type="number" min="0" value={diasFaltas} onChange={e => setDiasFaltas(e.target.value)} />
         </div>
         <div>
-          <label className="block text-xs font-medium text-ink-soft mb-1">Bolsa mensal (€) * {!loaded && <span className="text-ink-soft italic">a carregar...</span>}</label>
-          <Input type="number" step="0.01" min="0" value={bolsaMensal} onChange={e => setBolsaMensal(e.target.value)} />
+          <label className="block text-xs font-medium text-ink-soft mb-1">Dias úteis trabalhados *</label>
+          <div className="relative">
+            <Input type="number" min="0" value={diasUteis}
+              onChange={e => { setDiasUteis(e.target.value); setDiasUteisManual(true); }} />
+          </div>
+          {!diasUteisManual ? (
+            <p className="text-[0.7rem] text-green-700 mt-1 flex items-center gap-1">
+              <Sparkles className="w-3 h-3" /> automático ({contarDiasUteis(periodoInicio, periodoFim)} dias de semana{faltas > 0 ? ` − ${faltas} falta${faltas > 1 ? 's' : ''}` : ''})
+            </p>
+          ) : (
+            <button type="button" className="text-[0.7rem] text-brand hover:underline mt-1"
+              onClick={() => setDiasUteisManual(false)}>
+              repor automático ({diasUteisSugerido})
+            </button>
+          )}
         </div>
+      </div>
+
+      {/* 3 — Nº recibo + observações (secundário) */}
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <label className="block text-xs font-medium text-ink-soft mb-1">Sub. refeição / dia (€)</label>
-          <Input type="number" step="0.01" min="0" value={subRefDia} onChange={e => setSubRefDia(e.target.value)} />
+          <label className="block text-xs font-medium text-ink-soft mb-1">Nº Recibo *</label>
+          <Input value={numeroRecibo} onChange={e => setNumeroRecibo(e.target.value)} placeholder="1/2026" />
         </div>
         <div className="sm:col-span-2">
           <label className="block text-xs font-medium text-ink-soft mb-1">Observações</label>
@@ -288,9 +404,9 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
         </div>
       </div>
 
-      {/* Processos / Apoios */}
+      {/* 4 — Processos / Apoios */}
       <div className="mt-4">
-        <label className="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-2">Processos / Apoios</label>
+        <label className="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-2">Processo / Apoio que financia</label>
         {linkedProcessos.length > 0 && (
           <div className="flex flex-col gap-1.5 mb-2">
             {linkedProcessos.map(lp => {
@@ -312,6 +428,11 @@ function ReciboBolsaFormModal({ entidadeId, processos, recibosAnteriores, editin
               );
             })}
           </div>
+        )}
+        {linkedProcessos.length === 0 && (
+          <p className="text-[0.7rem] text-ink-soft mb-1.5 italic">
+            Sem apoio associado — a despesa fica sem processo. Associa abaixo se esta bolsa é paga por um subsídio.
+          </p>
         )}
         {availableProcessos.length > 0 && (
           <div className="flex items-center gap-2">
